@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+:root { --bg: #f5f6f8; --card: #fff; --text: #1c1f24; --muted: #5b6472; --line: #e1e4ea; --primary: #2f5bea; --ok: #18a058; --bad: #d03050; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Arial, sans-serif; }
+a { color: var(--primary); text-decoration: none; }
+code { background: #eef1f6; padding: 1px 4px; border-radius: 4px; }
+
+.topbar { display: flex; align-items: center; gap: 24px; padding: 10px 24px; background: #1c1f24; color: #fff; position: sticky; top: 0; z-index: 10; }
+.brand { color: #fff; font-weight: 700; font-size: 18px; }
+.menu { display: flex; gap: 6px; flex-wrap: wrap; }
+.menu details { position: relative; }
+.menu summary { list-style: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; color: #cfd5df; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu details[open] summary, .menu summary:hover { background: #2c313a; color: #fff; }
+.dropdown { position: absolute; top: 110%; left: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 180px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+.dropdown a { padding: 6px 10px; border-radius: 6px; color: var(--text); }
+.dropdown a:hover { background: var(--bg); }
+
+.container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.muted { color: var(--muted); }
+.error { color: var(--bad); }
+button, .btn { background: var(--primary); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; }
+input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
+
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { background: #eef1f6; font-weight: 600; }
+.badge { padding: 2px 8px; border-radius: 999px; font-size: 13px; }
+.badge.up { background: #e6f6ed; color: var(--ok); }
+.badge.down { background: #fdecef; color: var(--bad); }
