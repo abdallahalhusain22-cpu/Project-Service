@@ -14,9 +14,27 @@ describe('AppController', () => {
     appController = app.get<AppController>(AppController);
   });
 
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+  it('should be defined', () => {
+    expect(appController).toBeDefined();
+  });
+
+  describe('Health Endpoint', () => {
+    it('should return service status', () => {
+      const result = appController.health();
+
+      expect(result).toEqual({
+        status: 'ok',
+        service: 'payments-service',
+        timestamp: expect.any(String),
+      });
+    });
+
+    it('should return a valid timestamp', () => {
+      const result = appController.health();
+
+      expect(
+        Number.isNaN(Date.parse(result.timestamp)),
+      ).toBe(false);
     });
   });
 });
