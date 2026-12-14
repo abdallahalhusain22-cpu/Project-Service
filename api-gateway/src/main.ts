@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { attachWsUpgrade, wsHttpMiddleware } from './realtime/ws-proxy.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -12,6 +13,10 @@ async function bootstrap() {
     .split(',')
     .map((o) => o.trim());
   app.enableCors({ origin: origins, credentials: true });
+
+  // WebSocket forwarding: /ws/<service>/socket.io -> <service>/socket.io
+  app.use(wsHttpMiddleware);
+  attachWsUpgrade(app.getHttpServer());
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');

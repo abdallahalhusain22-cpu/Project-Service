@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { Request, Response } from 'express';
 import { serviceUrl, type ServiceTarget } from '../services.config.js';
 
@@ -8,6 +10,8 @@ const HOP_BY_HOP = new Set([
   'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length',
 ]);
 
+// Time to wait for the service to START answering. Once it answers, the response
+// is streamed with no time limit, so SSE streams stay open.
 const TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS ?? 10000);
 
 @Injectable()
@@ -31,22 +35,34 @@ export class ProxyService {
     const hasBody = !['GET', 'HEAD'].includes(req.method);
     const body = hasBody ? await readBody(req) : undefined;
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), TIMEOUT_MS);
+    // If the browser goes away (for example closes an SSE page), stop the upstream request too.
+    res.on('close', () => controller.abort());
+
     try {
       const upstream = await fetch(target, {
         method: req.method,
         headers,
         body: body && body.length > 0 ? new Uint8Array(body) : undefined,
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: controller.signal,
       });
+      clearTimeout(timer);
 
       res.status(upstream.status);
       upstream.headers.forEach((value, key) => {
         if (!HOP_BY_HOP.has(key) && key !== 'content-encoding') res.setHeader(key, value);
       });
-      res.send(Buffer.from(await upstream.arrayBuffer()));
+      if (!upstream.body) return void res.end();
+      res.flushHeaders();
+      Readable.fromWeb(upstream.body as WebReadableStream)
+        .on('error', () => res.end())
+        .pipe(res);
     } catch (err) {
-      const timedOut = err instanceof Error && err.name === 'TimeoutError';
+      clearTimeout(timer);
+      if (res.writableEnded || res.destroyed) return;
+      const timedOut = controller.signal.reason instanceof DOMException && controller.signal.reason.name === 'TimeoutError';
       this.logger.warn(`${req.method} ${target} failed: ${String(err)}`);
       res.status(timedOut ? 504 : 502).json({
         statusCode: timedOut ? 504 : 502,

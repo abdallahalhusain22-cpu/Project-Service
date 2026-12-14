@@ -32,4 +32,32 @@ All 12 services are already listed in `src/services.config.ts`. **You don't need
 
 If a service is not running, the gateway answers `502 "<name> service is unavailable"`.
 
-WebSocket and SSE forwarding will be added later.
+## SSE
+
+SSE routes go through `/api` like any other route, and the stream stays open:
+
+```js
+new EventSource('http://localhost:4000/api/orders/stream')   // -> orders-service /orders/stream
+```
+
+## WebSocket (Socket.IO)
+
+Connect to the gateway with `path: '/ws/<service>/socket.io'`. The gateway forwards it to `<service url>/socket.io`. Your service keeps the default Socket.IO path.
+
+```js
+import { io } from 'socket.io-client';
+
+// notifications-service has @WebSocketGateway({ namespace: '/notifications' })
+const socket = io('http://localhost:4000/notifications', {
+  path: '/ws/notifications/socket.io',
+  auth: { userId: '123' },
+});
+```
+
+| Service | Frontend connects with |
+|---|---|
+| notifications (Mazen) | `io('<gateway>/notifications', { path: '/ws/notifications/socket.io' })` |
+| chat (Yahia) | `io('<gateway>/<namespace>', { path: '/ws/chat/socket.io' })` |
+| users, online now (Abdallah) | `io('<gateway>/<namespace>', { path: '/ws/users/socket.io' })` |
+
+Online, the gateway must run on an always-on host (Render, Railway), not Vercel, so WebSockets stay open.
