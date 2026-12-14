@@ -10,6 +10,8 @@ import {
 } from '@nestjs/config';
 
 import { MongooseModule } from '@nestjs/mongoose';
+import { ScheduleModule } from '@nestjs/schedule';
+
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PaymentsModule } from './payments/payments.module';
@@ -21,9 +23,12 @@ import { LoggerMiddleware } from './common/middleware/logger.middleware';
       isGlobal: true,
     }),
 
+    ScheduleModule.forRoot(),
+
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
+
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('MONGODB_URI'),
       }),
