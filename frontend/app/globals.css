@@ -28,3 +28,12 @@ th { background: #eef1f6; font-weight: 600; }
 .badge { padding: 2px 8px; border-radius: 999px; font-size: 13px; }
 .badge.up { background: #e6f6ed; color: var(--ok); }
 .badge.down { background: #fdecef; color: var(--bad); }
+
+/* Login / register */
+.auth-link, .auth-user { margin-left: auto; color: #fff; display: flex; align-items: center; gap: 10px; }
+.link-btn { background: transparent; color: #cfd5df; padding: 4px 8px; border: 1px solid #3a404b; }
+.link-btn:hover { color: #fff; border-color: #fff; }
+.auth-form { max-width: 380px; margin: 40px auto; display: flex; flex-direction: column; gap: 12px; }
+.auth-form h1 { margin: 0 0 4px; }
+.auth-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
+.auth-form button:disabled { opacity: .6; cursor: default; }
