@@ -15,9 +15,8 @@ export const SERVICES: ServiceTarget[] = [
   { name: 'auth', envVar: 'AUTH_SERVICE_URL', defaultUrl: 'http://localhost:4001', owner: 'Abdallah' },
   { name: 'users', envVar: 'USERS_SERVICE_URL', defaultUrl: 'http://localhost:4002', owner: 'Abdallah' },
   { name: 'products', envVar: 'PRODUCTS_SERVICE_URL', defaultUrl: 'http://localhost:4003', owner: 'Tohamy' },
-  { name: 'categories', envVar: 'CATEGORIES_SERVICE_URL', defaultUrl: 'http://localhost:4004', owner: 'Tohamy' },
-  { name: 'cart', envVar: 'CART_SERVICE_URL', defaultUrl: 'http://localhost:4005', owner: 'Hala' },
-  { name: 'orders', envVar: 'ORDERS_SERVICE_URL', defaultUrl: 'http://localhost:4006', owner: 'Hala' },
+  // products-service also serves /categories and orders-service also serves /cart (see aliases below)
+  { name: 'orders', envVar: 'ORDERS_SERVICE_URL', defaultUrl: 'http://localhost:4006', owner: 'Tohamy' },
   { name: 'payments', envVar: 'PAYMENTS_SERVICE_URL', defaultUrl: 'http://localhost:4007', owner: 'Mazen' },
   { name: 'notifications', envVar: 'NOTIFICATIONS_SERVICE_URL', defaultUrl: 'http://localhost:4008', owner: 'Mazen' },
   { name: 'chat', envVar: 'CHAT_SERVICE_URL', defaultUrl: 'http://localhost:4009', owner: 'Yahia' },
@@ -30,6 +29,10 @@ export function serviceUrl(service: ServiceTarget): string {
   return (process.env[service.envVar] || service.defaultUrl).replace(/\/+$/, '');
 }
 
+// Routes that live inside another service: /api/categories/... -> products-service /categories/...
+const ALIASES: Record<string, string> = { categories: 'products', cart: 'orders' };
+
 export function findService(name: string): ServiceTarget | undefined {
-  return SERVICES.find((s) => s.name === name);
+  const target = ALIASES[name] ?? name;
+  return SERVICES.find((s) => s.name === target);
 }
