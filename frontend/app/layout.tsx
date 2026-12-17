@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NAV } from "@/lib/nav";
+import { AuthStatus } from "./auth-status";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </details>
             ))}
           </nav>
+          <AuthStatus />
         </header>
         <main className="container">{children}</main>
       </body>

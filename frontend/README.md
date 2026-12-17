@@ -86,6 +86,30 @@ export default async function BestSellersPage() {
 
 For a dynamic route like `/products/[id]` with ISR, also export `generateStaticParams` (it can return `[]`).
 
+## Login (JWT)
+
+```tsx
+import { login, register, logout, getToken, getStoredUser } from "@/lib/auth";   // client components
+import { getServerToken, getServerUser } from "@/lib/auth-server";             // server components (SSR)
+
+await api("/notifications/me", { token: getToken() });                       // CSR
+await api("/orders/me", { token: await getServerToken(), cache: "no-store" }); // SSR
+```
+
+Full guide: [docs/auth.md](../docs/auth.md).
+
+## Login (JWT)
+
+```tsx
+import { login, register, logout, getToken, getStoredUser } from "@/lib/auth";   // client components
+import { getServerToken, getServerUser } from "@/lib/auth-server";             // server components (SSR)
+
+await api("/notifications/me", { token: getToken() });                       // CSR
+await api("/orders/me", { token: await getServerToken(), cache: "no-store" }); // SSR
+```
+
+Full guide: [docs/auth.md](../docs/auth.md).
+
 ## Real-time
 
 ```tsx
@@ -93,7 +117,8 @@ For a dynamic route like `/products/[id]` with ISR, also export `generateStaticP
 import { connectSocket, openStream } from "@/lib/socket";
 
 // WebSocket: service name in the gateway + your namespace
-const socket = connectSocket("notifications", "/notifications", { userId: "5" });
+// The logged-in user's token is added automatically (see docs/auth.md)
+const socket = connectSocket("notifications", "/notifications");
 socket.on("notification", (n) => console.log(n));
 
 // SSE: any stream route of your service, through /api
