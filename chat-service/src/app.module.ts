@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { ConfigModule } from "@nestjs/config";
+import { ChatRoom, ChatRoomSchema } from './schemas/chat-room.schema.js';
+import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema.js';
+import { ChatService } from './chat/chat.service.js';
+import { ChatController } from './chat/chat.controller.js';
+import { ChatGateway } from './chat/chat.gateway.js';
+import { HealthController } from './health.controller.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({isGlobal: true}),
+    MongooseModule.forRoot(
+      process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/campus_chat',
+    ),
+    MongooseModule.forFeature([
+      { name: ChatRoom.name, schema: ChatRoomSchema },
+      { name: ChatMessage.name, schema: ChatMessageSchema },
+    ]),
+  ],
+  controllers: [ChatController, HealthController],
+  providers: [ChatService, ChatGateway],
+})
+export class AppModule {}
