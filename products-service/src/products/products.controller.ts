@@ -1,5 +1,14 @@
 
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Sse,
+  Patch,
+} from '@nestjs/common';
+import { Observable, map } from 'rxjs';
 import { ProductsService } from './products.service';
 import { Product } from './product.schema';
 
@@ -20,5 +29,22 @@ export class ProductsController {
   @Post()
   create(@Body() data: Partial<Product>) {
     return this.productsService.create(data);
+  }
+
+  @Patch(':id/stock')
+  updateStock(
+    @Param('id') id: string,
+    @Body('stock') stock: number,
+  ) {
+    return this.productsService.updateStock(id, stock);
+  }
+
+  @Sse('stock/stream')
+  stockStream(): Observable<MessageEvent> {
+    return this.productsService.getStockUpdates().pipe(
+      map((update) => ({
+        data: update,
+      }) as MessageEvent),
+    );
   }
 }
