@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+
+import {
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Category } from './categories.schema';
@@ -16,5 +20,29 @@ export class CategoriesService {
 
   create(data: { name: string }) {
     return this.categoryModel.create(data);
+  }
+
+  async update(id: string, data: { name: string }) {
+    const category = await this.categoryModel.findByIdAndUpdate(
+      id,
+      data,
+      { new: true, runValidators: true },
+    );
+
+    if (!category) {
+      throw new NotFoundException('Category not found');
+    }
+
+    return category;
+  }
+
+  async remove(id: string) {
+    const category = await this.categoryModel.findByIdAndDelete(id);
+
+    if (!category) {
+      throw new NotFoundException('Category not found');
+    }
+
+    return { message: 'Category deleted successfully' };
   }
 }

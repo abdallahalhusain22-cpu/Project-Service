@@ -7,6 +7,7 @@ import {
   Post,
   Sse,
   Patch,
+  Delete,
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { ProductsService } from './products.service';
@@ -31,12 +32,25 @@ export class ProductsController {
     return this.productsService.create(data);
   }
 
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Body() data: Partial<Product>,
+  ) {
+    return this.productsService.update(id, data);
+  }
+
   @Patch(':id/stock')
   updateStock(
     @Param('id') id: string,
     @Body('stock') stock: number,
   ) {
     return this.productsService.updateStock(id, stock);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.productsService.remove(id);
   }
 
   @Sse('stock/stream')

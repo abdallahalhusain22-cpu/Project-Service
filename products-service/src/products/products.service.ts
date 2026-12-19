@@ -26,34 +26,49 @@ export class ProductsService {
 
   async create(data: Partial<Product>) {
     const product = await this.productModel.create(data);
+    this.emitStock(product);
+    return product;
+  }
 
+  async update(id: string, data: Partial<Product>) {
+    const product = await this.productModel.findByIdAndUpdate(
+      id,
+      data,
+      { new: true, runValidators: true },
+    );
+
+    if (!product) throw new NotFoundException('Product not found');
+
+    this.emitStock(product);
+    return product;
+  }
+
+  async updateStock(id: string, stock: number) {
+    const product = await this.productModel.findByIdAndUpdate(
+      id,
+      { stock },
+      { new: true, runValidators: true },
+    );
+
+    if (!product) throw new NotFoundException('Product not found');
+
+    this.emitStock(product);
+    return product;
+  }
+
+  async remove(id: string) {
+    const product = await this.productModel.findByIdAndDelete(id);
+    if (!product) throw new NotFoundException('Product not found');
+    return { message: 'Product deleted successfully' };
+  }
+
+  private emitStock(product: ProductDocument) {
     this.stockUpdates.next({
       productId: product._id,
       name: product.name,
       stock: product.stock,
     });
-
-    return product;
   }
-  async updateStock(id: string, stock: number) {
-  const product = await this.productModel.findByIdAndUpdate(
-    id,
-    { stock },
-    { new: true, runValidators: true },
-  );
-
-  if (!product) {
-    throw new NotFoundException('Product not found');
-  }
-
-  this.stockUpdates.next({
-    productId: product._id,
-    name: product.name,
-    stock: product.stock,
-  });
-
-  return product;
-}
 
   getStockUpdates() {
     return this.stockUpdates.asObservable();
