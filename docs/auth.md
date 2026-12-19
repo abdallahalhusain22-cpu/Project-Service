@@ -19,7 +19,7 @@ Browser ──(Authorization: Bearer <JWT>)──► API Gateway ──(x-api-ke
 | `x-user-id` | the user id (only when logged in) |
 | `x-user-email` | the user email |
 | `x-user-name` | the user name, URI-encoded (`decodeURIComponent`) |
-| `x-user-role` | `customer` or `admin` |
+| `x-user-role` | `customer`, `agent` or `admin` |
 
 4. A bad or expired token gets **401 at the gateway**. Your service is never called.
 5. The gateway **deletes** any `x-api-key` or `x-user-*` header that comes from the browser, so nobody can fake them.
@@ -65,7 +65,7 @@ Emails listed in `ADMIN_EMAILS` (auth-service env) get the `admin` role when the
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException, createParamDecorator } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 
-export type GatewayUser = { id: string; email: string; name: string; role: 'customer' | 'admin' };
+export type GatewayUser = { id: string; email: string; name: string; role: 'customer' | 'agent' | 'admin' };
 
 export function isGatewayKey(value: unknown): boolean {
   const expected = process.env.INTERNAL_API_KEY ?? '';
