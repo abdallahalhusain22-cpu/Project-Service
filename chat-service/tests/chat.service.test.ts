@@ -1,9 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatService } from '../src/chat/chat.service.js';
 
-function createRoomModel() {
+function createRoomModel(room: { ownerId?: string } | null = null) {
   return {
     create: vi.fn(async (doc) => ({ _id: new Types.ObjectId(), ...doc })),
     find: vi.fn(() => ({
@@ -11,6 +11,7 @@ function createRoomModel() {
         exec: vi.fn(async () => []),
       })),
     })),
+    findById: vi.fn(() => ({ exec: vi.fn(async () => room) })),
     findByIdAndUpdate: vi.fn(async () => null),
   };
 }
@@ -46,8 +47,40 @@ describe('ChatService', () => {
 
     expect(roomModel.create).toHaveBeenCalledWith({
       name: 'Help',
+      ownerId: 'user-1',
       participants: ['Mona', 'Agent 1'],
     });
+  });
+
+  it('lists only own rooms for a customer and all rooms for staff', async () => {
+    const roomModel = createRoomModel();
+    const service = new ChatService(roomModel as never, createMessageModel() as never);
+
+    await service.listRooms(actor);
+    expect(roomModel.find).toHaveBeenLastCalledWith({ ownerId: 'user-1' });
+
+    await service.listRooms({ ...actor, role: 'agent' });
+    expect(roomModel.find).toHaveBeenLastCalledWith({});
+
+    await service.listRooms({ ...actor, role: 'admin' });
+    expect(roomModel.find).toHaveBeenLastCalledWith({});
+  });
+
+  it('lets the owner and staff into a room and refuses other customers', async () => {
+    const roomId = new Types.ObjectId().toHexString();
+    const check = (room: { ownerId?: string } | null, user: object, id = roomId) =>
+      new ChatService(
+        createRoomModel(room) as never,
+        createMessageModel() as never,
+      ).assertRoomAccess(id, { ...actor, ...user });
+
+    await expect(check({ ownerId: 'user-1' }, {})).resolves.toBeTruthy();
+    await expect(check({ ownerId: 'user-1' }, { id: 'a1', role: 'agent' })).resolves.toBeTruthy();
+    await expect(check({ ownerId: 'user-1' }, { id: 'a2', role: 'admin' })).resolves.toBeTruthy();
+    await expect(check({ ownerId: 'user-1' }, { id: 'user-2' })).rejects.toThrow(ForbiddenException);
+    await expect(check({}, {})).rejects.toThrow(ForbiddenException); // old room with no owner
+    await expect(check(null, {})).rejects.toThrow(NotFoundException);
+    await expect(check({ ownerId: 'user-1' }, {}, 'bad-id')).rejects.toThrow(NotFoundException);
   });
 
   it('throws NotFoundException for invalid roomId on getMessages and saveMessage', async () => {

@@ -23,12 +23,11 @@ export class ChatController {
   }
 
   @Get('rooms/:roomId/messages')
-  getRoomMessages(
+  async getRoomMessages(
     @Param('roomId') roomId: string,
     @CurrentUser() user: GatewayUser,
   ) {
-    // TODO(support-service): verify ticket ownership for roomId when user.role === 'customer'.
-    void user;
+    await this.chatService.assertRoomAccess(roomId, user);
     return this.chatService.getMessages(roomId);
   }
 }
