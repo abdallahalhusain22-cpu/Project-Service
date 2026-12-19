@@ -13,8 +13,8 @@ Next.js frontend            (frontend/)
    |   HTTP / WebSocket / SSE
 API Gateway  :4000          (api-gateway/)  <- the only URL the frontend calls
    |
-auth | users | products | categories | cart | orders
-payments | notifications | chat | support | reviews | analytics
+auth | users | products | orders | payments
+notifications | chat | support | reviews | analytics
    |
 MongoDB Atlas               (one database per service)
 ```
@@ -31,13 +31,17 @@ Every member owns at least **2 NestJS microservices**, **1 real-time feature** t
 | Member | Microservices | Real-time feature | Next.js pages (CSR / SSR / SSG / ISR) |
 |---|---|---|---|
 | Abdallah | `auth-service`, `users-service`, API Gateway base | Who is online now (WebSocket) | Login, Register / Profile / About / Users list |
-| Tohamy | `products-service`, `categories-service` | Live stock count (SSE) | Admin add product / Search / Categories / Product details |
-| Hala | `cart-service`, `orders-service` | Live order tracking: placed, paid, shipped (SSE) | Cart / My orders / Shipping policy / Order details |
+| Tohamy | `products-service` (with categories), `orders-service` (with cart) | Live stock count (SSE) | Cart (CSR) / My orders (SSR) / Categories (SSG) / Product details (ISR). Optional: Search, Admin add product |
 | Mazen | `payments-service` (webhook), `notifications-service` | Live notifications bell (WebSocket) | Checkout / Notifications / Payment methods / Payment history |
 | Yahia | `chat-service`, `support-service` | Live support chat with rooms and "typing..." (WebSocket) | Chat / My tickets / FAQ / Solved tickets |
 | Logine | `reviews-service`, `analytics-service` | Live admin dashboard (SSE or Redis broker) | Dashboard / Reviews / About the shop / Best sellers |
 
-This split is a proposal. Swap parts inside the team if you agree, then update this table.
+Team of 5, so 10 services. After Hala left the team, her part moved to Tohamy:
+- **Cart** is a module inside `orders-service` (a cart is an order that is not paid yet).
+- **Categories** is a module inside `products-service`.
+- Live order tracking, Shipping policy and Order details were dropped. Tohamy keeps Live stock count as his real-time feature.
+
+Swap parts inside the team only if everyone agrees, then update this table.
 
 ## Ports (local)
 
@@ -48,9 +52,7 @@ This split is a proposal. Swap parts inside the team if you agree, then update t
 | auth-service | 4001 | chat-service | 4009 |
 | users-service | 4002 | support-service | 4010 |
 | products-service | 4003 | reviews-service | 4011 |
-| categories-service | 4004 | analytics-service | 4012 |
-| cart-service | 4005 | | |
-| orders-service | 4006 | | |
+| orders-service | 4006 | analytics-service | 4012 |
 
 ## Repository structure
 
@@ -62,10 +64,8 @@ project-service/
 ├── api-gateway/           NestJS (shared, each member adds their own routes)
 ├── auth-service/          Abdallah
 ├── users-service/         Abdallah
-├── products-service/      Tohamy
-├── categories-service/    Tohamy
-├── cart-service/          Hala
-├── orders-service/        Hala
+├── products-service/      Tohamy (products + categories)
+├── orders-service/        Tohamy (orders + cart)
 ├── payments-service/      Mazen
 ├── notifications-service/ Mazen
 ├── chat-service/          Yahia

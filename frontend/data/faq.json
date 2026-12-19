@@ -1,0 +1,38 @@
+[
+  {
+    "id": "signin-required",
+    "category": "Access & Auth",
+    "question": "Do I need to sign in to use Live Support Chat?",
+    "answer": "Yes. All chat requests and WebSocket connections go through the API Gateway, which verifies your session token before forwarding your identity to chat-service."
+  },
+  {
+    "id": "no-spoofing",
+    "category": "Access & Auth",
+    "question": "Can I spoof my display name or role from the browser?",
+    "answer": "No. Sender names and roles are derived server-side from gateway-injected headers rather than client-submitted payloads."
+  },
+  {
+    "id": "role-permissions",
+    "category": "Chat & Roles",
+    "question": "How do customer, agent, and admin permissions differ?",
+    "answer": "Agents and admins have broader room access across support queues, while customer access is scoped to ticket-linked conversations."
+  },
+  {
+    "id": "persistence-reconnect",
+    "category": "Chat & Roles",
+    "question": "Why did my messages or typing indicators keep working across refreshes?",
+    "answer": "Rooms and messages are persisted on the backend, and reconnecting re-joins your active room automatically."
+  },
+  {
+    "id": "ticket-linked-rooms",
+    "category": "Support Tickets",
+    "question": "How do ticket-linked rooms work with support tickets?",
+    "answer": "Rooms can reference a ticket ID when created. Stricter ticket-ownership enforcement for customers will expand alongside support-service."
+  },
+  {
+    "id": "two-users-testing",
+    "category": "Support Tickets",
+    "question": "Can I test two roles at once in the same browser window?",
+    "answer": "Because session cookies and local storage are shared per origin, use an incognito/private window or a second browser profile to test a customer and an agent/admin side by side."
+  }
+]

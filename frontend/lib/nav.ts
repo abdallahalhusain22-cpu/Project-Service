@@ -10,13 +10,10 @@ export const NAV = [
   ]},
   { owner: "Tohamy", links: [
     { href: "/categories", label: "Categories" },
-    { href: "/search", label: "Search" },
-    { href: "/admin/products/new", label: "Add product" },
-  ]},
-  { owner: "Hala", links: [
     { href: "/cart", label: "Cart" },
     { href: "/orders", label: "My orders" },
-    { href: "/shipping-policy", label: "Shipping policy" },
+    { href: "/search", label: "Search" },
+    { href: "/admin/products/new", label: "Add product" },
   ]},
   { owner: "Mazen", links: [
     { href: "/checkout", label: "Checkout" },

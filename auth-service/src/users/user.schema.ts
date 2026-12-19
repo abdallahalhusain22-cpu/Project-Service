@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 
-export type Role = 'customer' | 'admin';
+export type Role = 'customer' | 'agent' | 'admin';
 
 // Collection "users" in the auth database. Only this service reads it.
 @Schema({ collection: 'users', timestamps: true, versionKey: false })
@@ -16,7 +16,7 @@ export class User {
   @Prop({ type: String, required: true, select: false })
   passwordHash: string;
 
-  @Prop({ type: String, required: true, enum: ['customer', 'admin'], default: 'customer' })
+  @Prop({ type: String, required: true, enum: ['customer', 'agent', 'admin'], default: 'customer' })
   role: Role;
 
   createdAt?: Date;

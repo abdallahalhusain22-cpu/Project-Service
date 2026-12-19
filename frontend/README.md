@@ -25,8 +25,7 @@ Run the API Gateway too (`cd api-gateway`, `npm run start:dev`). The home page s
 | Member | CSR | SSR | SSG | ISR |
 |---|---|---|---|---|
 | Abdallah | `/login`, `/register` | `/profile` | `/about` | `/users` |
-| Tohamy | `/admin/products/new` | `/search` | `/categories` | `/products/[id]` |
-| Hala | `/cart` | `/orders` | `/shipping-policy` | `/orders/[id]` |
+| Tohamy | `/cart` | `/orders` | `/categories` | `/products/[id]` (optional: `/search`, `/admin/products/new`) |
 | Mazen | `/checkout` | `/notifications` | `/payment-methods` | `/payments/history` |
 | Yahia | `/chat` | `/tickets` | `/faq` | `/tickets/solved` |
 | Logine | `/admin/dashboard` | `/reviews` | `/about-shop` | `/best-sellers` |

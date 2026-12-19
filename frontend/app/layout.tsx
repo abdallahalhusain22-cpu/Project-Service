@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NAV } from "@/lib/nav";
 import { AuthStatus } from "./auth-status";
+import { OnlineBadge } from "./online-badge";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,7 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </details>
             ))}
           </nav>
-          <AuthStatus />
+          <div className="topbar-right">
+            <OnlineBadge />
+            <AuthStatus />
+          </div>
         </header>
         <main className="container">{children}</main>
       </body>
