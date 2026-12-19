@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NAV } from "@/lib/nav";
 import NotificationBell from "@/components/NotificationBell";
+import { AuthStatus } from "./auth-status";
+import { OnlineBadge } from "./online-badge";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -37,7 +39,11 @@ export default function RootLayout({
             ))}
           </nav>
 
-          <NotificationBell />
+          <div className="topbar-right">
+            <NotificationBell />
+            <OnlineBadge />
+            <AuthStatus />
+          </div>
         </header>
 
         <main className="container">

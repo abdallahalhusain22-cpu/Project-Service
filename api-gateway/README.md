@@ -40,6 +40,14 @@ SSE routes go through `/api` like any other route, and the stream stays open:
 new EventSource('http://localhost:4000/api/orders/stream')   // -> orders-service /orders/stream
 ```
 
+## Authentication
+
+The gateway checks the JWT on every request and WebSocket, then forwards `x-user-id`, `x-user-role` and the internal `x-api-key` to the service. Full guide: [docs/auth.md](../docs/auth.md).
+
+## Authentication
+
+The gateway checks the JWT on every request and WebSocket, then forwards `x-user-id`, `x-user-role` and the internal `x-api-key` to the service. Full guide: [docs/auth.md](../docs/auth.md).
+
 ## WebSocket (Socket.IO)
 
 Connect to the gateway with `path: '/ws/<service>/socket.io'`. The gateway forwards it to `<service url>/socket.io`. Your service keeps the default Socket.IO path.
@@ -50,7 +58,7 @@ import { io } from 'socket.io-client';
 // notifications-service has @WebSocketGateway({ namespace: '/notifications' })
 const socket = io('http://localhost:4000/notifications', {
   path: '/ws/notifications/socket.io',
-  auth: { userId: '123' },
+  query: { token },   // the user's JWT. The gateway checks it and sends x-user-id to the service.
 });
 ```
 

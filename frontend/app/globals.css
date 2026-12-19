@@ -28,3 +28,30 @@ th { background: #eef1f6; font-weight: 600; }
 .badge { padding: 2px 8px; border-radius: 999px; font-size: 13px; }
 .badge.up { background: #e6f6ed; color: var(--ok); }
 .badge.down { background: #fdecef; color: var(--bad); }
+
+/* Login / register */
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.auth-link, .auth-user { color: #fff; display: flex; align-items: center; gap: 10px; }
+.link-btn { background: transparent; color: #cfd5df; padding: 4px 8px; border: 1px solid #3a404b; }
+.link-btn:hover { color: #fff; border-color: #fff; }
+.auth-form { max-width: 380px; margin: 40px auto; display: flex; flex-direction: column; gap: 12px; }
+.auth-form h1 { margin: 0 0 4px; }
+.auth-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
+.auth-form button:disabled { opacity: .6; cursor: default; }
+
+/* Who is online now */
+.online-badge { color: #cfd5df; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.online-badge:hover { color: #fff; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #8a93a3; display: inline-block; }
+.dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(24,160,88,.25); }
+
+/* Profile, users, about */
+.page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500; margin-bottom: 12px; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+.ok { color: var(--ok); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.chips li { background: #e6f6ed; color: var(--ok); padding: 4px 10px; border-radius: 999px; font-size: 14px; }

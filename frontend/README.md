@@ -25,8 +25,7 @@ Run the API Gateway too (`cd api-gateway`, `npm run start:dev`). The home page s
 | Member | CSR | SSR | SSG | ISR |
 |---|---|---|---|---|
 | Abdallah | `/login`, `/register` | `/profile` | `/about` | `/users` |
-| Tohamy | `/admin/products/new` | `/search` | `/categories` | `/products/[id]` |
-| Hala | `/cart` | `/orders` | `/shipping-policy` | `/orders/[id]` |
+| Tohamy | `/cart` | `/orders` | `/categories` | `/products/[id]` (optional: `/search`, `/admin/products/new`) |
 | Mazen | `/checkout` | `/notifications` | `/payment-methods` | `/payments/history` |
 | Yahia | `/chat` | `/tickets` | `/faq` | `/tickets/solved` |
 | Logine | `/admin/dashboard` | `/reviews` | `/about-shop` | `/best-sellers` |
@@ -86,6 +85,30 @@ export default async function BestSellersPage() {
 
 For a dynamic route like `/products/[id]` with ISR, also export `generateStaticParams` (it can return `[]`).
 
+## Login (JWT)
+
+```tsx
+import { login, register, logout, getToken, getStoredUser } from "@/lib/auth";   // client components
+import { getServerToken, getServerUser } from "@/lib/auth-server";             // server components (SSR)
+
+await api("/notifications/me", { token: getToken() });                       // CSR
+await api("/orders/me", { token: await getServerToken(), cache: "no-store" }); // SSR
+```
+
+Full guide: [docs/auth.md](../docs/auth.md).
+
+## Login (JWT)
+
+```tsx
+import { login, register, logout, getToken, getStoredUser } from "@/lib/auth";   // client components
+import { getServerToken, getServerUser } from "@/lib/auth-server";             // server components (SSR)
+
+await api("/notifications/me", { token: getToken() });                       // CSR
+await api("/orders/me", { token: await getServerToken(), cache: "no-store" }); // SSR
+```
+
+Full guide: [docs/auth.md](../docs/auth.md).
+
 ## Real-time
 
 ```tsx
@@ -93,7 +116,8 @@ For a dynamic route like `/products/[id]` with ISR, also export `generateStaticP
 import { connectSocket, openStream } from "@/lib/socket";
 
 // WebSocket: service name in the gateway + your namespace
-const socket = connectSocket("notifications", "/notifications", { userId: "5" });
+// The logged-in user's token is added automatically (see docs/auth.md)
+const socket = connectSocket("notifications", "/notifications");
 socket.on("notification", (n) => console.log(n));
 
 // SSE: any stream route of your service, through /api
