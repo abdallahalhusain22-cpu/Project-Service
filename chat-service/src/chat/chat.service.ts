@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ChatRoom, ChatRoomDocument } from '../schemas/chat-room.schema.js';
@@ -26,15 +26,31 @@ export class ChatService {
 
     return this.roomModel.create({
       ...dto,
+      ownerId: actor.id,
       participants,
     });
   }
 
   async listRooms(actor: GatewayUser) {
-    // TODO(support-service): when actor.role === 'customer', filter rooms by tickets owned by actor.id.
-    // Agents and admins can view all rooms.
-    void actor;
-    return this.roomModel.find().sort({ updatedAt: -1 }).exec();
+    // Customers see only their own rooms. Agents and admins see all rooms.
+    const filter = actor.role === 'customer' ? { ownerId: actor.id } : {};
+    return this.roomModel.find(filter).sort({ updatedAt: -1 }).exec();
+  }
+
+  // Call this before reading from or writing to a room.
+  // 404 if the room does not exist, 403 if a customer does not own it.
+  async assertRoomAccess(roomId: string, actor: GatewayUser) {
+    if (!Types.ObjectId.isValid(roomId)) {
+      throw new NotFoundException('Invalid room ID');
+    }
+    const room = await this.roomModel.findById(roomId).exec();
+    if (!room) {
+      throw new NotFoundException('Room not found');
+    }
+    if (actor.role === 'customer' && room.ownerId !== actor.id) {
+      throw new ForbiddenException('You cannot open this room');
+    }
+    return room;
   }
 
   async getMessages(roomId: string) {

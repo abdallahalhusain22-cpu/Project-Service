@@ -19,8 +19,9 @@ MongoDB: local Docker (`mongodb://127.0.0.1:27017/campus_chat`) or Atlas (set `M
 
 | Method | Route | Who | Description |
 |---|---|---|---|
-| GET | `/chat/rooms` | logged in | rooms visible to the caller (`customer`: ticket-linked scope; `agent`/`admin`: broader queue access) |
-| POST | `/chat/rooms` | logged in | `{ name, ticketId?, participants? }` → created room |
+| GET | `/chat/rooms` | logged in | `customer`: only the rooms they created; `agent`/`admin`: all rooms |
+| POST | `/chat/rooms` | logged in | `{ name, ticketId?, participants? }` → created room (the caller becomes its owner) |
+| GET | `/chat/rooms/:roomId/messages` | owner, `agent` or `admin` | message history; 403 for another customer, 404 if the room does not exist |
 | GET | `/health` | anyone | service and MongoDB status |
 
 A request without the gateway's `x-api-key` gets **401**, so the service cannot be used directly.
@@ -46,7 +47,7 @@ A request without the gateway's `x-api-key` gets **401**, so the service cannot 
 
 ## Database
 
-Collections `rooms` (`name`, `ticketId`, `participants`, `status`, `updatedAt`) and `messages` (`roomId`, `sender`, `senderRole`, `content`, `createdAt`).
+Collections `rooms` (`name`, `ownerId`, `ticketId`, `participants`, `status`, `updatedAt`) and `messages` (`roomId`, `sender`, `senderRole`, `content`, `createdAt`).
 
 ## Tests
 

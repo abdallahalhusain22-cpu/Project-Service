@@ -15,7 +15,7 @@
     "id": "role-permissions",
     "category": "Chat & Roles",
     "question": "How do customer, agent, and admin permissions differ?",
-    "answer": "Agents and admins have broader room access across support queues, while customer access is scoped to ticket-linked conversations."
+    "answer": "Agents and admins have broader room access across support queues, while customers can open only the rooms they created."
   },
   {
     "id": "persistence-reconnect",
@@ -27,7 +27,7 @@
     "id": "ticket-linked-rooms",
     "category": "Support Tickets",
     "question": "How do ticket-linked rooms work with support tickets?",
-    "answer": "Rooms can reference a ticket ID when created. Stricter ticket-ownership enforcement for customers will expand alongside support-service."
+    "answer": "Rooms can reference a ticket ID when created. A customer can open only their own rooms, with or without a ticket ID."
   },
   {
     "id": "two-users-testing",

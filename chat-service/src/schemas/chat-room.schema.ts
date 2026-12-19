@@ -8,6 +8,10 @@ export class ChatRoom {
   @Prop({ required: true, trim: true })
   name: string;
 
+  // User id (x-user-id) of whoever created the room. A customer can only open rooms they own.
+  @Prop({ type: String, index: true })
+  ownerId?: string;
+
   @Prop({ trim: true })
   ticketId?: string;
 

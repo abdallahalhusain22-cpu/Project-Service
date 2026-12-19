@@ -148,7 +148,7 @@ export default function ChatPage() {
     });
 
     socket.on('message:new', (msg: ChatMessage) => {
-      if (cancelled) return;
+      if (cancelled || msg.roomId !== activeRoomIdRef.current) return;
       setMessages((prev) => {
         if (prev.some((m) => m._id === msg._id)) return prev;
         return [...prev, msg];
