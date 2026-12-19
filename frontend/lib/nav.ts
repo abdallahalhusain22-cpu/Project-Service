@@ -9,6 +9,7 @@ export const NAV = [
     { href: "/about", label: "About" },
   ]},
   { owner: "Tohamy", links: [
+    { href: "/products", label: "Products" },
     { href: "/categories", label: "Categories" },
     { href: "/cart", label: "Cart" },
     { href: "/orders", label: "My orders" },
