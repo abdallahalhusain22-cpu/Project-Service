@@ -1,6 +1,7 @@
 
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { ProductsService } from './products.service.js';
+import { ProductsService } from './products.service';
+import { Product } from './product.schema';
 
 @Controller('products')
 export class ProductsController {
@@ -13,11 +14,11 @@ export class ProductsController {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.productsService.findOne(Number(id));
+    return this.productsService.findOne(id);
   }
 
   @Post()
-  create(@Body() product: any) {
-    return this.productsService.create(product);
+  create(@Body() data: Partial<Product>) {
+    return this.productsService.create(data);
   }
 }

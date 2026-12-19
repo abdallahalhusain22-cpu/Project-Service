@@ -1,6 +1,5 @@
-
 import { Body, Controller, Get, Post } from '@nestjs/common';
-import { CategoriesService } from './categories.service.js';
+import { CategoriesService } from './categories.service';
 
 @Controller('categories')
 export class CategoriesController {
@@ -12,7 +11,7 @@ export class CategoriesController {
   }
 
   @Post()
-  create(@Body() category: { name: string }) {
-    return this.categoriesService.create(category);
+  create(@Body() data: { name: string }) {
+    return this.categoriesService.create(data);
   }
 }
