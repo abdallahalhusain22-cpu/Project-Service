@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { connectSocket } from "@/lib/socket";
+import { getToken, onAuthChange } from "@/lib/auth";
+import { api } from "@/lib/api";
 
 type Notification = {
   _id: string;
@@ -13,47 +15,111 @@ type Notification = {
   createdAt: string;
 };
 
-type NotificationBellProps = {
-  token?: string;
-  initialUnreadCount?: number;
-};
+export default function NotificationBell() {
+  const [token, setToken] = useState<string>();
 
-export default function NotificationBell({
+  useEffect(() => {
+    const update = () => setToken(getToken());
+
+    update();
+
+    return onAuthChange(update);
+  }, []);
+
+  return (
+    <BellContent
+      key={token ?? "guest"}
+      token={token}
+    />
+  );
+}
+
+function BellContent({
   token,
-  initialUnreadCount = 0,
-}: NotificationBellProps) {
+}: {
+  token?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [unreadCount, setUnreadCount] =
-    useState(initialUnreadCount);
-
+  const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] =
     useState<Notification[]>([]);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (!token) return;
 
+    let active = true;
+    let revision = 0;
+    let requestId = 0;
+
+    const controller = new AbortController();
+
+    async function loadNotifications() {
+      const currentRevision = revision;
+      const currentRequest = ++requestId;
+
+      try {
+        const [items, unread] = await Promise.all([
+          api<Notification[]>("/notifications/me", {
+            token,
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+
+          api<{ count: number }>(
+            "/notifications/me/unread-count",
+            {
+              token,
+              cache: "no-store",
+              signal: controller.signal,
+            }
+          ),
+        ]);
+
+        if (
+          !active ||
+          currentRequest !== requestId ||
+          currentRevision !== revision
+        ) return;
+
+        setNotifications(items.slice(0, 5));
+        setUnreadCount(unread.count);
+        setError(false);
+      } catch {
+        if (active && currentRequest === requestId) {
+          setError(true);
+        }
+      }
+    }
+
     const socket = connectSocket(
       "notifications",
-      "/notifications",
-      { token }
+      "/notifications"
     );
 
     socket.on("connected", () => {
+      if (!active) return;
+
       setConnected(true);
+      void loadNotifications();
     });
 
     socket.on("disconnect", () => {
-      setConnected(false);
+      if (active) setConnected(false);
     });
 
     socket.on("connect_error", () => {
-      setConnected(false);
+      if (active) setConnected(false);
     });
 
     socket.on(
       "newNotification",
       (notification: Notification) => {
+        if (!active) return;
+
+        revision++;
+
         setNotifications((previous) =>
           [
             notification,
@@ -62,35 +128,38 @@ export default function NotificationBell({
             ),
           ].slice(0, 5)
         );
+
+        void loadNotifications();
       }
     );
 
     socket.on(
       "unreadCount",
       (data: { count: number }) => {
+        if (!active) return;
+
+        revision++;
         setUnreadCount(data.count);
+
+        void loadNotifications();
       }
     );
 
+    void loadNotifications();
+
     return () => {
+      active = false;
+      controller.abort();
       socket.removeAllListeners();
       socket.disconnect();
     };
   }, [token]);
 
-  const visibleCount = token ? unreadCount : 0;
-  const visibleNotifications = token ? notifications : [];
-
   return (
-    <div
-      style={{
-        position: "relative",
-        marginLeft: "auto",
-      }}
-    >
+    <div style={{ position: "relative" }}>
       <button
         type="button"
-        aria-label={`Notifications: ${visibleCount} unread`}
+        aria-label={`Notifications: ${unreadCount} unread`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         style={{
@@ -100,7 +169,6 @@ export default function NotificationBell({
           color: "#ffffff",
           cursor: "pointer",
           padding: "10px 14px",
-          fontSize: 23,
         }}
       >
         <svg
@@ -117,7 +185,7 @@ export default function NotificationBell({
           <path d="M10 21h4" />
         </svg>
 
-        {visibleCount > 0 && (
+        {token && unreadCount > 0 && (
           <span
             style={{
               position: "absolute",
@@ -136,7 +204,7 @@ export default function NotificationBell({
               justifyContent: "center",
             }}
           >
-            {visibleCount > 99 ? "99+" : visibleCount}
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
@@ -173,10 +241,7 @@ export default function NotificationBell({
                 alignItems: "center",
                 gap: 7,
                 fontSize: 12,
-                color:
-                  token && connected
-                    ? "#15803d"
-                    : "#64748b",
+                color: connected ? "#15803d" : "#64748b",
               }}
             >
               <span
@@ -184,10 +249,9 @@ export default function NotificationBell({
                   width: 8,
                   height: 8,
                   borderRadius: "50%",
-                  background:
-                    token && connected
-                      ? "#16a34a"
-                      : "#94a3b8",
+                  background: connected
+                    ? "#16a34a"
+                    : "#94a3b8",
                 }}
               />
 
@@ -199,13 +263,25 @@ export default function NotificationBell({
             </div>
           </div>
 
+          {error && (
+            <p
+              style={{
+                padding: 12,
+                color: "#dc2626",
+                fontSize: 13,
+              }}
+            >
+              Unable to refresh notifications.
+            </p>
+          )}
+
           <div
             style={{
               maxHeight: 320,
               overflowY: "auto",
             }}
           >
-            {visibleNotifications.length === 0 ? (
+            {notifications.length === 0 ? (
               <div
                 style={{
                   padding: "30px 20px",
@@ -214,17 +290,19 @@ export default function NotificationBell({
                 }}
               >
                 <div style={{ fontSize: 30 }}>
-                  🔔
+                  {"\uD83D\uDD14"}
                 </div>
 
                 <p>
                   {!token
                     ? "Sign in to receive notifications."
-                    : "No new notifications"}
+                    : error
+                      ? "Notifications unavailable"
+                      : "No notifications"}
                 </p>
               </div>
             ) : (
-              visibleNotifications.map((item) => (
+              notifications.map((item) => (
                 <article
                   key={item._id}
                   style={{
@@ -262,7 +340,7 @@ export default function NotificationBell({
           </div>
 
           <Link
-            href="/notifications"
+            href={token ? "/notifications" : "/login"}
             onClick={() => setOpen(false)}
             style={{
               display: "block",
@@ -275,7 +353,9 @@ export default function NotificationBell({
               borderTop: "1px solid #e2e8f0",
             }}
           >
-            View All Notifications
+            {token
+              ? "View All Notifications"
+              : "Sign In"}
           </Link>
         </div>
       )}

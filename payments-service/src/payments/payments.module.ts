@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -5,6 +6,7 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { ApiKeyGuard } from './guards/api-key.guard';
 
+import { GatewayUserGuard } from '../common/gateway-user.guard';
 import { ResponseInterceptor } from '../common/interceptors/response.interceptor';
 
 import { NotificationsClient } from './clients/notifications.client';
@@ -39,6 +41,7 @@ import {
   providers: [
     PaymentsService,
     ApiKeyGuard,
+    GatewayUserGuard,
     ResponseInterceptor,
     NotificationsClient,
     NotificationOutboxWorker,

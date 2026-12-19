@@ -1,13 +1,46 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { UnauthorizedException } from '@nestjs/common';
+
+import {
+  UnauthorizedException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+
 import { jest } from '@jest/globals';
 
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 
+import type { GatewayUser } from '../common/gateway-user.guard';
+
 describe('PaymentsController', () => {
   let controller: PaymentsController;
+
+  const webhookSecret = 'test-webhook-secret';
+
+  const mockUser: GatewayUser = {
+    id: 'user-001',
+    email: 'test@example.com',
+    name: 'Test User',
+    role: 'customer',
+  };
+
+  const secondUser: GatewayUser = {
+    id: 'user-002',
+    email: 'second@example.com',
+    name: 'Second User',
+    role: 'customer',
+  };
+
+  const adminUser: GatewayUser = {
+    id: 'admin-001',
+    email: 'admin@example.com',
+    name: 'Admin User',
+    role: 'admin',
+  };
 
   const mockPayment = {
     _id: '6b1f9edfd553bbc90a222ce2',
@@ -17,6 +50,11 @@ describe('PaymentsController', () => {
     currency: 'EGP',
     method: 'card',
     status: 'completed',
+  };
+
+  const webhookDto = {
+    transactionId: 'test-transaction',
+    status: 'completed' as const,
   };
 
   const mockPaymentsService = {
@@ -30,7 +68,7 @@ describe('PaymentsController', () => {
   const mockConfigService = {
     get: jest.fn((key: string) => {
       if (key === 'PAYMENT_WEBHOOK_SECRET') {
-        return 'test-webhook-secret';
+        return webhookSecret;
       }
 
       if (key === 'INTERNAL_API_KEY') {
@@ -47,6 +85,7 @@ describe('PaymentsController', () => {
     const module: TestingModule =
       await Test.createTestingModule({
         controllers: [PaymentsController],
+
         providers: [
           {
             provide: PaymentsService,
@@ -68,83 +107,185 @@ describe('PaymentsController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('should create a payment', async () => {
-    const dto = {
-      orderId: 'order-001',
-      userId: 'user-001',
-      amount: 500,
-      method: 'card',
-    };
+  it('should block payment creation until order verification is configured', () => {
+    expect(() =>
+      controller.create(),
+    ).toThrow(ServiceUnavailableException);
 
-    mockPaymentsService.create.mockReturnValue(
-      Promise.resolve(mockPayment),
-    );
-
-    const result = await controller.create(dto);
-
-    expect(mockPaymentsService.create)
-      .toHaveBeenCalledWith(dto);
-
-    expect(result).toEqual(mockPayment);
+    expect(
+      mockPaymentsService.create,
+    ).not.toHaveBeenCalled();
   });
 
-  it('should return all payments', async () => {
+  it('should allow admins to return all payments', async () => {
     mockPaymentsService.findAll.mockReturnValue(
       Promise.resolve([mockPayment]),
     );
 
-    expect(await controller.findAll())
-      .toEqual([mockPayment]);
+    const result = await controller.findAll(
+      adminUser,
+    );
+
+    expect(result).toEqual([mockPayment]);
+
+    expect(
+      mockPaymentsService.findAll,
+    ).toHaveBeenCalledTimes(1);
   });
 
-  it('should return payment by ID', async () => {
+  it('should reject customers accessing all payments', () => {
+    expect(() =>
+      controller.findAll(mockUser),
+    ).toThrow(ForbiddenException);
+
+    expect(
+      mockPaymentsService.findAll,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should allow users to access their own payment', async () => {
     mockPaymentsService.findOne.mockReturnValue(
       Promise.resolve(mockPayment),
     );
 
-    expect(await controller.findOne(mockPayment._id))
-      .toEqual(mockPayment);
+    const result = await controller.findOne(
+      mockPayment._id,
+      mockUser,
+    );
+
+    expect(result).toEqual(mockPayment);
+
+    expect(
+      mockPaymentsService.findOne,
+    ).toHaveBeenCalledWith(mockPayment._id);
   });
 
-  it('should return payments by user ID', async () => {
+  it('should reject access to another user payment', async () => {
+    mockPaymentsService.findOne.mockReturnValue(
+      Promise.resolve(mockPayment),
+    );
+
+    await expect(
+      controller.findOne(
+        mockPayment._id,
+        secondUser,
+      ),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should allow admins to access any payment', async () => {
+    mockPaymentsService.findOne.mockReturnValue(
+      Promise.resolve(mockPayment),
+    );
+
+    const result = await controller.findOne(
+      mockPayment._id,
+      adminUser,
+    );
+
+    expect(result).toEqual(mockPayment);
+  });
+
+  it('should return payments for the authenticated user', async () => {
     mockPaymentsService.findByUser.mockReturnValue(
       Promise.resolve([mockPayment]),
     );
 
-    expect(await controller.findByUser('user-001'))
-      .toEqual([mockPayment]);
+    const result =
+      await controller.findMyPayments(mockUser);
+
+    expect(result).toEqual([mockPayment]);
+
+    expect(
+      mockPaymentsService.findByUser,
+    ).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  it('should return an empty list for a user without payments', async () => {
+    mockPaymentsService.findByUser.mockReturnValue(
+      Promise.resolve([]),
+    );
+
+    const result =
+      await controller.findMyPayments(secondUser);
+
+    expect(result).toEqual([]);
+
+    expect(
+      mockPaymentsService.findByUser,
+    ).toHaveBeenCalledWith(secondUser.id);
   });
 
   it('should accept a valid webhook secret', async () => {
-    const dto = {
-      transactionId: 'test-transaction',
-      status: 'completed',
-    };
-
     mockPaymentsService.handleWebhook.mockReturnValue(
       Promise.resolve(mockPayment),
     );
 
     const result = await controller.handleWebhook(
-      'test-webhook-secret',
-      dto,
+      webhookSecret,
+      webhookDto,
     );
 
-    expect(mockPaymentsService.handleWebhook)
-      .toHaveBeenCalledWith(dto);
-
     expect(result).toEqual(mockPayment);
+
+    expect(
+      mockPaymentsService.handleWebhook,
+    ).toHaveBeenCalledWith(webhookDto);
   });
 
   it('should reject an invalid webhook secret', () => {
     expect(() =>
-      controller.handleWebhook('wrong-secret', {
-        transactionId: 'test-transaction',
-        status: 'completed',
-      }),
+      controller.handleWebhook(
+        'wrong-secret',
+        webhookDto,
+      ),
     ).toThrow(UnauthorizedException);
 
-    expect(mockPaymentsService.handleWebhook)
-      .not.toHaveBeenCalled();
+    expect(
+      mockPaymentsService.handleWebhook,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should reject a missing webhook secret', () => {
+    expect(() =>
+      controller.handleWebhook(
+        '',
+        webhookDto,
+      ),
+    ).toThrow(UnauthorizedException);
+
+    expect(
+      mockPaymentsService.handleWebhook,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should reject an incorrect webhook secret of the same length', () => {
+    expect(() =>
+      controller.handleWebhook(
+        'fake-webhook-secret',
+        webhookDto,
+      ),
+    ).toThrow(UnauthorizedException);
+
+    expect(
+      mockPaymentsService.handleWebhook,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should reject webhook requests when server secret is missing', () => {
+    mockConfigService.get.mockReturnValueOnce(
+      undefined,
+    );
+
+    expect(() =>
+      controller.handleWebhook(
+        webhookSecret,
+        webhookDto,
+      ),
+    ).toThrow(UnauthorizedException);
+
+    expect(
+      mockPaymentsService.handleWebhook,
+    ).not.toHaveBeenCalled();
   });
 });
