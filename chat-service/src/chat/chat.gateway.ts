@@ -1,4 +1,4 @@
-import { UseGuards } from '@nestjs/common';
+import { UseFilters, UseGuards } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -21,6 +21,7 @@ import {
   GatewayUser,
   GatewayUserGuard,
 } from '../guards/gateway-user.guard.js';
+import { ChatExceptionFilter } from './chat-exception.filter.js';
 
 function getSocketUser(client: Socket): GatewayUser {
   const user = client.data?.user as GatewayUser | undefined;
@@ -30,6 +31,7 @@ function getSocketUser(client: Socket): GatewayUser {
   return user;
 }
 
+@UseFilters(ChatExceptionFilter)
 @UseGuards(GatewayUserGuard)
 @WebSocketGateway({ cors: { origin: '*' } })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
