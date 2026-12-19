@@ -47,3 +47,9 @@ A request without the gateway's `x-api-key` gets **401**, so the service cannot 
 ## Database
 
 Collections `rooms` (`name`, `ticketId`, `participants`, `status`, `updatedAt`) and `messages` (`roomId`, `sender`, `senderRole`, `content`, `createdAt`).
+
+## Tests
+
+```powershell
+npx vitest run
+```

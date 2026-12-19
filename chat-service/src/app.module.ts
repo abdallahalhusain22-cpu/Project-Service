@@ -12,7 +12,7 @@ import { HealthController } from './health.controller.js';
   imports: [
     ConfigModule.forRoot({isGlobal: true}),
     MongooseModule.forRoot(
-      process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/campus_chat',
+      process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/campus_chat',
     ),
     MongooseModule.forFeature([
       { name: ChatRoom.name, schema: ChatRoomSchema },
