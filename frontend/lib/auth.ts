@@ -12,7 +12,7 @@ export const TOKEN_COOKIE = "token";
 const USER_KEY = "user";
 const AUTH_EVENT = "auth-change";
 
-export type User = { id: string; name: string; email: string; role: "customer" | "admin"; createdAt?: string };
+export type User = { id: string; name: string; email: string; role: "customer"| "agent" | "admin"; createdAt?: string };
 export type AuthResult = { user: User; accessToken: string; expiresIn: string };
 
 export async function login(email: string, password: string): Promise<User> {
