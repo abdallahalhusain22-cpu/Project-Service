@@ -12,15 +12,9 @@ import {
   CurrentUser,
   LoggedInGuard,
 } from '../common/gateway-auth';
-
 import type { GatewayUser } from '../common/gateway-auth';
-
-type CreateOrderRequest = {
-  items: {
-    productId: string;
-    quantity: number;
-  }[];
-};
+import { CreateOrderDto } from './dto/create-order.dto';
+import { CreateOrderValidationPipe } from '../common/validation.pipes';
 
 @Controller('orders')
 @UseGuards(LoggedInGuard)
@@ -29,7 +23,7 @@ export class OrdersController {
 
   @Post()
   create(
-    @Body() data: CreateOrderRequest,
+    @Body(CreateOrderValidationPipe) data: CreateOrderDto,
     @CurrentUser() user: GatewayUser,
   ) {
     return this.ordersService.create(data, user.id);

@@ -14,8 +14,9 @@ import {
   CurrentUser,
   LoggedInGuard,
 } from '../common/gateway-auth';
-
 import type { GatewayUser } from '../common/gateway-auth';
+import { AddToCartDto } from './dto/add-to-cart.dto';
+import { AddToCartValidationPipe } from '../common/validation.pipes';
 
 @Controller('cart')
 @UseGuards(LoggedInGuard)
@@ -37,7 +38,7 @@ export class CartController {
   @Post(':userId')
   addToCart(
     @Param('userId') userId: string,
-    @Body() item: { productId: string; quantity: number },
+    @Body(AddToCartValidationPipe) item: AddToCartDto,
     @CurrentUser() user: GatewayUser,
   ) {
     this.verifyOwner(userId, user);

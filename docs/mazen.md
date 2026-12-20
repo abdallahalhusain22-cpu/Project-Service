@@ -75,7 +75,7 @@ Paths below are relative to the API Gateway's
 
 | Method | Endpoint | Access |
 |---|---|---|
-| POST | /payments | Authenticated; temporarily disabled |
+| POST | /payments | Authenticated user (verifies order owner and total from orders-service) |
 | GET | /payments | Admin only |
 | GET | /payments/me | Authenticated user |
 | GET | /payments/:id | Owner or admin |
@@ -167,11 +167,9 @@ corresponding authenticated user's room.
 
 ### Checkout - CSR
 
-Interactive payment method selection and
-payment preview using client-side rendering.
-
-Order verification and payment creation integration
-are pending the Orders Service contract.
+Interactive checkout page using client-side rendering.
+Loads the authenticated user's real unpaid order from `orders-service`, lets the user choose Card / Cash / Wallet, and calls `POST /api/payments` to create a verified payment record (the server reads the real order owner and total from `orders-service` using `x-api-key` and `x-service-secret`).
+When a completed webhook arrives at `POST /api/payments/webhook`, `payments-service` marks the order paid via `PATCH /orders/internal/:id/paid` (sending `x-api-key` and `x-service-secret`) and queues a real-time notification via the outbox worker.
 
 ### Notifications - SSR
 

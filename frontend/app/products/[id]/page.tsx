@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import AddToCartButton from "@/components/AddToCartButton";
+import LiveStockBadge from "@/components/LiveStockBadge";
 
 type Product = {
   _id: string;
@@ -41,7 +42,7 @@ export default async function ProductDetailsPage({ params }: Props) {
       <h1>{product.name}</h1>
       <p>Category: {product.category}</p>
       <h2>{product.price.toLocaleString()} EGP</h2>
-      <p>Available stock: {product.stock}</p>
+      <LiveStockBadge productId={product._id} initialStock={product.stock} />
       <AddToCartButton productId={product._id} stock={product.stock} />
     </main>
   );

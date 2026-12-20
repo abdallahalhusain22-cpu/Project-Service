@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
+import { CategoryDto } from './dto/category.dto';
 import { AdminGuard, GatewayGuard } from '../common/gateway-auth';
 
 @Controller('categories')
@@ -24,7 +25,7 @@ export class CategoriesController {
 
   @Post()
   @UseGuards(AdminGuard)
-  create(@Body() data: { name: string }) {
+  create(@Body() data: CategoryDto) {
     return this.categoriesService.create(data);
   }
 
@@ -32,7 +33,7 @@ export class CategoriesController {
   @UseGuards(AdminGuard)
   update(
     @Param('id') id: string,
-    @Body() data: { name: string },
+    @Body() data: CategoryDto,
   ) {
     return this.categoriesService.update(id, data);
   }

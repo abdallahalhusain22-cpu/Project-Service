@@ -12,7 +12,11 @@ import {
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { ProductsService } from './products.service';
-import { Product } from './product.schema';
+import {
+  CreateProductDto,
+  UpdateProductDto,
+  UpdateStockDto,
+} from './dto/product.dto';
 import { AdminGuard, GatewayGuard } from '../common/gateway-auth';
 
 @Controller('products')
@@ -43,7 +47,7 @@ export class ProductsController {
 
   @Post()
   @UseGuards(AdminGuard)
-  create(@Body() data: Partial<Product>) {
+  create(@Body() data: CreateProductDto) {
     return this.productsService.create(data);
   }
 
@@ -51,7 +55,7 @@ export class ProductsController {
   @UseGuards(AdminGuard)
   update(
     @Param('id') id: string,
-    @Body() data: Partial<Product>,
+    @Body() data: UpdateProductDto,
   ) {
     return this.productsService.update(id, data);
   }
@@ -60,9 +64,9 @@ export class ProductsController {
   @UseGuards(AdminGuard)
   updateStock(
     @Param('id') id: string,
-    @Body('stock') stock: number,
+    @Body() body: UpdateStockDto,
   ) {
-    return this.productsService.updateStock(id, stock);
+    return this.productsService.updateStock(id, body.stock);
   }
 
   @Delete(':id')
