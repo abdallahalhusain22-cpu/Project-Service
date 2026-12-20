@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -24,8 +25,8 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
   @Post()
-  create(@Body() dto: CreateTicketDto, @CurrentUser() user: GatewayUser) {
-    return this.ticketsService.createTicket(dto, user);
+  create(@Body() dto: CreateTicketDto, @CurrentUser() user: GatewayUser, @Headers("authorization") authorization?: string) {
+    return this.ticketsService.createTicket(dto, user, authorization);
   }
 
   @Get()
@@ -53,7 +54,8 @@ export class TicketsController {
     @Param('id') id: string,
     @Body() dto: UpdateTicketStatusDto,
     @CurrentUser() user: GatewayUser,
+    @Headers("authorization") authorization?: string
   ) {
-    return this.ticketsService.setStatus(id, dto.status, user);
+    return this.ticketsService.setStatus(id, dto.status, user, authorization);
   }
 }

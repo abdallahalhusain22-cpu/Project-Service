@@ -1,7 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from 'react';
 import { Socket } from 'socket.io-client';
 import {
   getStoredUser,
@@ -12,10 +20,18 @@ import {
 import {
   ChatMessage,
   ChatRoom,
-  createChatRoom,
   createChatSocket,
   fetchRooms,
+  getOrCreateRoomByTicket,
 } from '@/lib/chat-client';
+
+function roomIdOf(room: ChatRoom): string {
+  return room.id ?? room._id;
+}
+
+function messageIdOf(msg: ChatMessage): string {
+  return msg.id ?? msg._id;
+}
 
 function getUserLabel(user: User | null): string {
   if (!user) return '';
@@ -28,11 +44,15 @@ function formatUserRoleLabel(role: User['role']): string {
   return 'Customer';
 }
 
-export default function ChatPage() {
+function ChatPageContent() {
+  const searchParams = useSearchParams();
+  const ticketIdParam = searchParams.get('ticketId')?.trim() || '';
+
   const socketRef = useRef<Socket | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const prevMessageCountRef = useRef(0);
+  const provisionedTicketRef = useRef<string>('');
 
   const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -40,8 +60,6 @@ export default function ChatPage() {
 
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string>('');
-  const [newRoomName, setNewRoomName] = useState('');
-  const [newTicketId, setNewTicketId] = useState('');
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -50,29 +68,31 @@ export default function ChatPage() {
   const [error, setError] = useState('');
 
   const activeRoomIdRef = useRef(activeRoomId);
-  const authUserRef = useRef<User | null>(authUser);
-
   useEffect(() => {
     activeRoomIdRef.current = activeRoomId;
   }, [activeRoomId]);
 
-  useEffect(() => {
-    authUserRef.current = authUser;
-  }, [authUser]);
-
-  // Sync auth state from cookie/localStorage and across tabs/login-logout events
   useEffect(() => {
     const syncAuth = () => {
       setAuthUser(getStoredUser());
       setAuthToken(getToken());
       setAuthReady(true);
     };
-
     syncAuth();
     return onAuthChange(syncAuth);
   }, []);
 
-  const activeRoom = rooms.find((r) => r._id === activeRoomId) || null;
+  const upsertRoom = useCallback((room: ChatRoom) => {
+    const id = roomIdOf(room);
+    setRooms((prev) => {
+      const filtered = prev.filter((r) => roomIdOf(r) !== id);
+      return [room, ...filtered];
+    });
+    return id;
+  }, []);
+
+  const activeRoom = rooms.find((r) => roomIdOf(r) === activeRoomId) || null;
+  const isRoomClosed = activeRoom?.status === 'closed';
   const currentUserLabel = getUserLabel(authUser);
 
   const loadRooms = useCallback(
@@ -81,21 +101,44 @@ export default function ChatPage() {
       try {
         const list = await fetchRooms(authToken);
         setRooms(list);
-        if (selectFirstIfEmpty && list.length > 0) {
-          setActiveRoomId((prev) => prev || list[0]._id);
+        if (selectFirstIfEmpty && list.length > 0 && !ticketIdParam) {
+          setActiveRoomId((prev) => prev || roomIdOf(list[0]));
         }
       } catch (err: any) {
         setError(err?.message || 'Could not load rooms');
       }
     },
-    [authToken],
+    [authToken, ticketIdParam],
   );
 
-  // Initialize Socket.IO connection only when authenticated
+  useEffect(() => {
+    if (!authReady || !authUser || !authToken || !ticketIdParam) return;
+    if (provisionedTicketRef.current === ticketIdParam) return;
+    provisionedTicketRef.current = ticketIdParam;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const room = await getOrCreateRoomByTicket(ticketIdParam, authToken);
+        if (cancelled) return;
+        const id = upsertRoom(room);
+        setActiveRoomId(id);
+      } catch (err: any) {
+        if (cancelled) return;
+        setError(err?.message || 'Could not open ticket chat room');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, authUser, authToken, ticketIdParam, upsertRoom]);
+
   useEffect(() => {
     if (!authReady) return;
 
     if (!authUser || !authToken) {
+      provisionedTicketRef.current = '';
       setRooms([]);
       setActiveRoomId('');
       setMessages([]);
@@ -149,8 +192,9 @@ export default function ChatPage() {
 
     socket.on('message:new', (msg: ChatMessage) => {
       if (cancelled) return;
+      const msgId = messageIdOf(msg);
       setMessages((prev) => {
-        if (prev.some((m) => m._id === msg._id)) return prev;
+        if (prev.some((m) => messageIdOf(m) === msgId)) return prev;
         return [...prev, msg];
       });
     });
@@ -179,7 +223,6 @@ export default function ChatPage() {
     };
   }, [authReady, authUser, authToken, loadRooms]);
 
-  // Join selected room and reset room-specific state (independent of profile edits)
   useEffect(() => {
     const socket = socketRef.current;
     if (!socket || !activeRoomId || !authToken) return;
@@ -195,7 +238,6 @@ export default function ChatPage() {
     };
   }, [activeRoomId, authToken]);
 
-  // Auto-scroll to newest message
   useEffect(() => {
     const prevCount = prevMessageCountRef.current;
     prevMessageCountRef.current = messages.length;
@@ -207,58 +249,25 @@ export default function ChatPage() {
 
   function emitTyping(isTyping: boolean) {
     const socket = socketRef.current;
-    if (!socket || !activeRoomId) return;
-
-    socket.emit('typing:update', {
-      roomId: activeRoomId,
-      isTyping,
-    });
+    if (!socket || !activeRoomId || isRoomClosed) return;
+    socket.emit('typing:update', { roomId: activeRoomId, isTyping });
   }
 
   function handleDraftChange(value: string) {
     setDraft(value);
-    if (!activeRoomId) return;
+    if (!activeRoomId || isRoomClosed) return;
     emitTyping(true);
-
-    if (typingTimeoutRef.current) {
-     clearTimeout(typingTimeoutRef.current);
-    }
-
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => emitTyping(false), 1500);
   }
 
-  async function handleCreateRoom(e: React.SubmitEvent) {
-    e.preventDefault();
-    if (!newRoomName.trim() || !authUser) return;
-    setError('');
-
-    try {
-      const created = await createChatRoom(
-        {
-          name: newRoomName.trim(),
-          ticketId: newTicketId.trim() || undefined,
-          participants: [currentUserLabel],
-        },
-        authToken,
-      );
-      setNewRoomName('');
-      setNewTicketId('');
-      setRooms((prev) => [created, ...prev]);
-      setActiveRoomId(created._id);
-    } catch (err: any) {
-      setError(err?.message || 'Could not create room');
-    }
-  }
-
-  function handleSendMessage(e: React.SubmitEvent) {
+  function handleSendMessage(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = draft.trim();
     const socket = socketRef.current;
-    if (!trimmed || !socket || !activeRoomId) return;
+    if (!trimmed || !socket || !activeRoomId || isRoomClosed) return;
 
-    if (typingTimeoutRef.current) {
-      clearTimeout(typingTimeoutRef.current);
-    }
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     emitTyping(false);
 
     socket.emit('message:send', {
@@ -322,53 +331,47 @@ export default function ChatPage() {
       {error && <p className="auth-error">{error}</p>}
 
       <div className="chat-layout">
-        {/* Left Sidebar: Rooms & Room Creator */}
         <aside className="chat-sidebar">
           <div className="chat-card">
-            <h2>Support Rooms</h2>
-            <form onSubmit={handleCreateRoom} className="chat-room-form">
-              <input
-                type="text"
-                placeholder="New room topic..."
-                value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
-                required
-              />
-              <input
-                type="text"
-                placeholder="Ticket ID (optional)"
-                value={newTicketId}
-                onChange={(e) => setNewTicketId(e.target.value)}
-              />
-              <button type="submit">Create Room</button>
-            </form>
+            <h2>Ticket Rooms</h2>
 
             <div className="chat-room-list">
               {rooms.length === 0 ? (
-                <p className="chat-empty">No rooms yet. Create one above.</p>
+                <p className="chat-empty">
+                  No ticket rooms yet. Open a room from your tickets.
+                </p>
               ) : (
-                rooms.map((room) => (
-                  <button
-                    key={room._id}
-                    type="button"
-                    onClick={() => setActiveRoomId(room._id)}
-                    className={`chat-room-item ${
-                      room._id === activeRoomId ? 'is-active' : ''
-                    }`}
-                  >
-                    <div className="chat-room-title">{room.name}</div>
-                    <div className="chat-room-meta">
-                      {room.ticketId ? `Ticket #${room.ticketId}` : 'General'} ·{' '}
-                      {room.status || 'open'}
-                    </div>
-                  </button>
-                ))
+                rooms.map((room) => {
+                  const id = roomIdOf(room);
+                  const staffHint = room.participants?.find(
+                    (p) => p !== currentUserLabel && p !== authUser.email,
+                  );
+
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveRoomId(id)}
+                      className={`chat-room-item ${
+                        id === activeRoomId ? 'is-active' : ''
+                      }`}
+                    >
+                      <div className="chat-room-title">{room.name}</div>
+                      <div className="chat-room-meta">
+                        {room.ticketId ? `Ticket #${room.ticketId}` : 'Ticket'} ·{' '}
+                        {room.status || 'open'}
+                      </div>
+                      {staffHint && (
+                        <div className="chat-room-meta">Member: {staffHint}</div>
+                      )}
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
         </aside>
 
-        {/* Right Panel: Active Room Feed & Composer */}
         <section className="chat-card chat-thread-card">
           {activeRoom ? (
             <>
@@ -376,7 +379,7 @@ export default function ChatPage() {
                 <div>
                   <h2>{activeRoom.name}</h2>
                   <p className="chat-room-meta">
-                    Room ID: {activeRoom._id}
+                    Room ID: {roomIdOf(activeRoom)}
                     {activeRoom.ticketId ? ` · Ticket #${activeRoom.ticketId}` : ''}
                   </p>
                 </div>
@@ -402,7 +405,7 @@ export default function ChatPage() {
                       msg.sender === authUser.id;
                     return (
                       <div
-                        key={msg._id}
+                        key={messageIdOf(msg)}
                         className={`chat-message ${
                           isSelf ? 'is-self' : 'is-other'
                         }`}
@@ -443,14 +446,20 @@ export default function ChatPage() {
               <form onSubmit={handleSendMessage} className="chat-composer">
                 <input
                   type="text"
-                  placeholder="Write a support message..."
+                  placeholder={
+                    isRoomClosed
+                      ? 'This ticket is solved; chat is read-only.'
+                      : 'Write a support message...'
+                  }
                   value={draft}
                   onChange={(e) => handleDraftChange(e.target.value)}
-                  disabled={!connected || !activeRoomId}
+                  disabled={!connected || !activeRoomId || isRoomClosed}
                 />
                 <button
                   type="submit"
-                  disabled={!connected || !activeRoomId || !draft.trim()}
+                  disabled={
+                    !connected || !activeRoomId || isRoomClosed || !draft.trim()
+                  }
                 >
                   Send
                 </button>
@@ -458,11 +467,25 @@ export default function ChatPage() {
             </>
           ) : (
             <div className="chat-empty-state">
-              <p>Select a support room on the left or create a new one to chat.</p>
+              <p>Select a ticket room on the left to chat.</p>
             </div>
           )}
         </section>
       </div>
     </main>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="chat-page">
+          <p className="chat-empty">Loading chat...</p>
+        </main>
+      }
+    >
+      <ChatPageContent />
+    </Suspense>
   );
 }

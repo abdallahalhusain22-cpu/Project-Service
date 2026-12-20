@@ -10,8 +10,8 @@ async function bootstrap() {
   );
   app.useGlobalInterceptors(new AuditLoggingInterceptor());
 
-  const port = Number(process.env.PORT ?? 4003);
-  await app.listen(port);
+  const port = Number(process.env.PORT ?? 4010);
+  await app.listen(port, "0.0.0.0");
 }
 
 bootstrap();

@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Headers,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -13,11 +15,14 @@ import {
   TicketStatus,
 } from '../schemas/ticket.schema.js';
 import { CreateTicketDto } from './dto/ticket.dto.js';
+import { ChatClientService } from './chat-client.service.js';
 
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(ChatClientService.name);
   constructor(
     @InjectModel(Ticket.name) private readonly ticketModel: Model<TicketDocument>,
+    private readonly chatClient: ChatClientService,
   ) {}
 
   private isStaff(actor: GatewayUser): boolean {
@@ -30,18 +35,32 @@ export class TicketsService {
     }
   }
 
-  async createTicket(dto: CreateTicketDto, actor: GatewayUser) {
-    return this.ticketModel.create({
+  async createTicket(dto: CreateTicketDto, actor: GatewayUser, @Headers("authorization") authorization?: string) {
+    const ticket = await this.ticketModel.create({
       title: dto.title.trim(),
       description: dto.description?.trim() || undefined,
       ownerId: actor.id,
       status: 'open',
     });
+
+    try {
+      await this.chatClient.provisionRoomForTicket(ticket.id, actor, authorization);
+    } catch (err) {
+      this.logger.warn(
+        `Failed to provision chat room for ticket ${ticket.id}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+
+    return ticket;
   }
 
   async listTickets(actor: GatewayUser, status?: TicketStatus) {
     const filter: Record<string, unknown> = this.isStaff(actor) ? {} : { ownerId: actor.id };
-    filter.status = status ?? filter.status;
+    if (status) {
+     filter.status = status;
+    }
 
     return this.ticketModel.find(filter).sort({ createdAt: -1 }).exec();
   }
@@ -58,7 +77,7 @@ export class TicketsService {
     return ticket;
   }
 
-  async setStatus(id: string, status: TicketStatus, actor: GatewayUser) {
+  async setStatus(id: string, status: TicketStatus, actor: GatewayUser, authorization?: string) {
     this.assertValidId(id);
     const ticket = await this.ticketModel.findById(id).exec();
     if (!ticket) {
@@ -70,13 +89,12 @@ export class TicketsService {
     }
 
     const isOwner = ticket.ownerId === actor.id;
-    const isAgent = actor.role === 'agent';
 
-    // Owners and agents can mark a ticket solved; any authenticated role check
+    // Owners and staff can mark a ticket solved; any authenticated role check
     // for reopening follows the same rule unless you want admins restricted.
-    if (!isOwner && !isAgent) {
+    if (!isOwner && !this.isStaff(actor)) {
       throw new ForbiddenException(
-        'Only the ticket owner or a support agent can change ticket status',
+        'Only the ticket owner or a staff member can change ticket status',
       );
     }
 
@@ -86,9 +104,7 @@ export class TicketsService {
     ticket.resolvedAt = status === 'solved' ? new Date() : undefined;
 
     await ticket.save();
-
-    // TODO(chat-service): publish ticket status change event so chat-service
-    // can provision/open a room for 'open' or lock/close it for 'solved'.
+    await this.chatClient.syncTicketStatus(ticket.id ?? String(ticket._id), status, actor, authorization);
 
     return ticket;
   }

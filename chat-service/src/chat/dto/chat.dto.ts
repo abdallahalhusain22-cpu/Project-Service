@@ -65,3 +65,8 @@ export class TypingPayload {
   @IsBoolean()
   isTyping: boolean;
 }
+
+export class UpdateRoomStatusDto {
+  @IsIn(['open', 'closed'])
+  status: 'open' | 'closed';
+}

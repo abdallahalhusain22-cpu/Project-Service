@@ -3,7 +3,16 @@ import { HydratedDocument } from 'mongoose';
 
 export type ChatRoomDocument = HydratedDocument<ChatRoom>;
 
-@Schema({ timestamps: true })
+@Schema({
+  timestamps: true,
+  toJSON: {
+    virtuals: true,
+    transform: (_doc, ret: Record<string, unknown>) => {
+      if (ret._id != null) ret.id = String(ret._id);
+      return ret;
+    },
+  },
+})
 export class ChatRoom {
   @Prop({ required: true, trim: true })
   name: string;
@@ -19,3 +28,4 @@ export class ChatRoom {
 }
 
 export const ChatRoomSchema = SchemaFactory.createForClass(ChatRoom);
+ChatRoomSchema.index({ ticketId: 1 }, { unique: true, sparse: true });

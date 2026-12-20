@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
   createTicket,
   markTicketSolved,
@@ -8,6 +8,7 @@ import {
   type TicketStatus,
 } from '@/lib/tickets-client';
 import { TicketCard } from '@/app/tickets/TicketCard';
+import { getOrCreateRoomByTicket } from '@/lib/chat-client';
 
 type TicketsBoardProps = {
   initialTickets: Ticket[];
@@ -22,7 +23,7 @@ export function TicketsBoard({ initialTickets, status }: TicketsBoardProps) {
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleCreate(e: FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
@@ -34,9 +35,22 @@ export function TicketsBoard({ initialTickets, status }: TicketsBoardProps) {
         title: trimmedTitle,
         description: description.trim() || undefined,
       });
-      if (created.status === status) {
-        setTickets((prev) => [created, ...prev]);
+      
+      let ticketWithRoom = created;
+      try {
+        const room = await getOrCreateRoomByTicket(created.id);
+        const roomId = room.id ?? room._id;
+        if (roomId) {
+          ticketWithRoom = { ...created, roomId };
+        }
+      } catch {
+        // Non-blocking: /chat?ticketId=... will still provision on entry
       }
+      
+      if (ticketWithRoom.status === status) {
+        setTickets((prev) => [ticketWithRoom, ...prev]);
+      }
+
       setTitle('');
       setDescription('');
     } catch (err) {

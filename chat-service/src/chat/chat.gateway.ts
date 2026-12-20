@@ -31,6 +31,33 @@ function getSocketUser(client: Socket): GatewayUser {
   return user;
 }
 
+function isHttpExceptionLike(
+  err: unknown,
+): err is { getStatus: () => number } {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'getStatus' in err &&
+    typeof (err as { getStatus?: unknown }).getStatus === 'function'
+  );
+}
+
+function extractBearerToken(client: Socket): string | undefined {
+  const authHeader = client.handshake.headers?.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    return authHeader;
+  }
+  const authToken = client.handshake.auth?.token;
+  if (typeof authToken === 'string' && authToken) {
+    return `Bearer ${authToken}`;
+  }
+  const queryToken = client.handshake.query?.token;
+  if (typeof queryToken === 'string' && queryToken) {
+    return `Bearer ${queryToken}`;
+  }
+  return undefined;
+}
+
 @UseFilters(ChatExceptionFilter)
 @UseGuards(GatewayUserGuard)
 @WebSocketGateway({ cors: { origin: '*' } })
@@ -49,12 +76,17 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
 
     client.data.user = user;
-    console.log(`Chat socket connected: ${client.id} (${user.id}, ${user.role})`);
+    client.data.authorization = extractBearerToken(client);
+    console.log(
+      `Chat socket connected: ${client.id} (${user.id}, ${user.role})`,
+    );
   }
 
   handleDisconnect(client: Socket) {
     const user = client.data?.user as GatewayUser | undefined;
-    console.log(`Chat socket disconnected: ${client.id} (${user?.id ?? 'unknown'})`);
+    console.log(
+      `Chat socket disconnected: ${client.id} (${user?.id ?? 'unknown'})`,
+    );
   }
 
   @SubscribeMessage('room:join')
@@ -63,10 +95,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: JoinRoomPayload,
   ) {
     const user = getSocketUser(client);
-    // TODO(support-service): enforce ticket ownership for user.role === 'customer'
+
+    // Enforces ticket ownership/access for customers (and agents/admins) before joining
+    await this.chatService.assertRoomAccess(payload.roomId, user);
 
     await client.join(payload.roomId);
-    const history = await this.chatService.getMessages(payload.roomId);
+    const history = await this.chatService.getMessages(payload.roomId, user);
     client.emit('room:history', history);
     client.to(payload.roomId).emit('room:user_joined', {
       roomId: payload.roomId,
@@ -96,21 +130,28 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: SendMessagePayload,
   ) {
     const user = getSocketUser(client);
-    // TODO(support-service): enforce ticket ownership for user.role === 'customer'
-
     const sender = user.name || user.email || user.id;
     const senderRole = user.role === 'customer' ? 'customer' : 'agent';
 
     try {
+      // Blocks unauthorized users and read-only/closed (solved) tickets
+      await this.chatService.assertRoomAccess(payload.roomId, user, {
+        requireWritable: true,
+      });
+
       const saved = await this.chatService.saveMessage({
         roomId: payload.roomId,
         content: payload.content,
         sender,
         senderRole,
       });
+
       this.server.to(payload.roomId).emit('message:new', saved);
       return saved;
     } catch (err) {
+      if (err instanceof WsException || isHttpExceptionLike(err)) {
+        throw err;
+      }
       console.error('message:send failed:', err);
       throw new WsException('Failed to save message');
     }

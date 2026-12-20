@@ -22,7 +22,6 @@ export async function api<T = unknown>(
   options: RequestInit & { token?: string; next?: { revalidate?: number | false; tags?: string[] } } = {},
 ): Promise<T> {
   const { token, headers, body, ...rest } = options;
-  console.log('FETCH TARGET:', { url: apiUrl(path), hasWindow: typeof window !== 'undefined', options });
   const res = await fetch(apiUrl(path), {
     ...rest,
     body,
