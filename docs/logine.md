@@ -1,6 +1,6 @@
 # Logine's part – Campus Shop
 
-CS425 Service-Oriented Computing, team project.
+Logine Tarek, ID 243191. CS425 Service-Oriented Computing, team project.
 
 This file describes one member's part: what each piece does, how it works and how to run it.
 
