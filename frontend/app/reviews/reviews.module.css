@@ -1,0 +1,27 @@
+.flush { margin: 0; }
+.write { margin-bottom: 24px; display: flex; flex-direction: column; gap: 12px; }
+
+.filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.filter select { width: auto; min-width: 200px; max-width: 100%; }
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.reviewHead { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.reviewHead > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.comment { margin: 8px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.reviewFoot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-top: 8px; }
+.delete { background: none; color: var(--bad); padding: 0; font-size: 14px; }
+.delete:hover { text-decoration: underline; }
+.pages { display: flex; justify-content: center; gap: 16px; margin-top: 20px; }
+
+.stars { color: #b7791f; letter-spacing: 1px; white-space: nowrap; }
+.empty { color: #d5d9e0; }
+
+/* Star rating: normal radio buttons, so the keyboard works. Only the star is visible. */
+.rating { border: 0; padding: 0; margin: 0 0 12px; display: flex; }
+.rating legend { font-weight: 500; padding: 0; margin-bottom: 4px; }
+.rating label { position: relative; cursor: pointer; font-size: 32px; line-height: 1; padding: 2px 4px; color: #d5d9e0; border-radius: 6px; }
+.rating label.on { color: #b7791f; }
+.rating label:hover { filter: brightness(0.9); }
+.rating label:focus-within { outline: 2px solid var(--primary); }
+.rating input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
