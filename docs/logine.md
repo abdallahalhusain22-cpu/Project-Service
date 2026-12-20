@@ -14,7 +14,6 @@ This file describes one member's part: what each piece does, how it works and ho
 | NestJS building blocks | All 9 (section 6) | Done |
 | Gateway routes | `/api/reviews` and `/api/analytics`, already in `services.config.ts` | Done |
 | Real sales on the dashboard | `orders-service` must send its orders (section 4) | **Waiting for orders-service** |
-| Deployment | Both services online, MongoDB Atlas | **Not done yet** |
 
 ## 2. How the pieces talk
 
@@ -127,7 +126,7 @@ void sendOrderEvent('order.paid', order);
 
 1. The dashboard asks `/analytics/summary` once. The answer tells a guest (401) from a customer (403), which an `EventSource` cannot do.
 2. It opens `/analytics/stream` through the gateway. The stream sends all the numbers at once.
-3. When an event is saved, [analytics.service.ts](../analytics-service/src/analytics/analytics.service.ts) wakes up every open dashboard and sends new numbers. Many events in the same moment become one update.
+3. When an event is saved, [analytics.service.ts](../analytics-service/src/analytics/analytics.service.ts) wakes up every open dashboard and sends new numbers. Many events in the same moment become one update, and a slow service makes the updates slower but never stops them.
 4. Every 25 seconds the numbers are sent again. This brings in stock changes and keeps hosts from closing a quiet connection.
 5. If the connection drops, the page keeps the last numbers, says so, and connects again by itself.
 
@@ -194,12 +193,14 @@ These are demo data. Their ids start with `demo-`, so clearing never touches rea
 
 | What | Result |
 |---|---|
-| `reviews-service` unit tests (`npm test`) | 9 passed |
-| `analytics-service` unit tests (`npm test`) | 9 passed |
+| `reviews-service` unit tests (`npm test`) | 11 passed |
+| `analytics-service` unit tests (`npm test`) | 10 passed |
 | Both services through the gateway with a real MongoDB: permissions, validation, double clicks, live stream | 42 passed |
+| Wrong input, fake headers, 30 dashboards at once, other services not answering | 52 passed |
+| The four pages, also with wrong page numbers in the address | 13 passed |
 | Browser: add, edit and delete a review, dashboard updating live, connection lost and back | Worked |
 
-The gateway checks were run with a local script that is not in the repository.
+Everything except `npm test` was run with local scripts that are not in the repository.
 
 ## 9. Known limits
 
