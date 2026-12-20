@@ -15,40 +15,35 @@ export type SupportTicket = {
 
 @Injectable()
 export class SupportClientService {
-  private readonly gatewayUrl = (
-    process.env.API_GATEWAY_URL ?? 'http://localhost:4000/api'
-  ).replace(/\/+$/, '');
+  private get supportServiceUrl(): string {
+    return (
+      process.env.SUPPORT_SERVICE_URL ?? 'http://localhost:4010'
+    ).replace(/\/+$/, '');
+  }
 
-  private buildHeaders(
-    actor: GatewayUser,
-    authorization?: string,
-  ): Record<string, string> {
-    const headers: Record<string, string> = {};
-    if (authorization) {
-      headers.authorization = authorization;
-    } else {
-      headers['x-api-key'] = process.env.INTERNAL_API_KEY ?? '';
-      headers['x-user-id'] = actor.id;
-      headers['x-user-email'] = actor.email;
-      headers['x-user-name'] = encodeURIComponent(actor.name ?? '');
-      headers['x-user-role'] = actor.role;
-    }
-    return headers;
+  private buildHeaders(actor: GatewayUser): Record<string, string> {
+    return {
+      'x-api-key': process.env.INTERNAL_API_KEY ?? '',
+      'x-user-id': actor.id,
+      'x-user-email': actor.email,
+      'x-user-name': encodeURIComponent(actor.name ?? ''),
+      'x-user-role': actor.role,
+    };
   }
 
   async getTicket(
     ticketId: string,
     actor: GatewayUser,
-    authorization?: string,
+    _authorization?: string,
   ): Promise<SupportTicket> {
     let res: Response;
     try {
       res = await fetch(
-        `${this.gatewayUrl}/support/tickets/${encodeURIComponent(ticketId)}`,
-        { headers: this.buildHeaders(actor, authorization) },
+        `${this.supportServiceUrl}/support/tickets/${encodeURIComponent(ticketId)}`,
+        { headers: this.buildHeaders(actor) },
       );
     } catch {
-      throw new ServiceUnavailableException('Unable to reach API gateway');
+      throw new ServiceUnavailableException('Unable to reach support service');
     }
 
     if (res.status === 404) {
@@ -58,7 +53,7 @@ export class SupportClientService {
       throw new ForbiddenException('You do not have access to this ticket');
     }
     if (!res.ok) {
-      let message = `API gateway returned ${res.status}`;
+      let message = `Support service returned ${res.status}`;
       try {
         const body = (await res.json()) as { message?: string };
         if (body?.message) message = `${message}: ${body.message}`;

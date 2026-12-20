@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { TicketsController } from './tickets.controller.js';
-import type { GatewayUser } from '../guards/gateway-user.guard.js';
+import { TicketsController } from '../src/tickets/tickets.controller.js';
+import type { GatewayUser } from '../src/guards/gateway-user.guard.js';
 
 const customer: GatewayUser = {
   id: 'user-1',

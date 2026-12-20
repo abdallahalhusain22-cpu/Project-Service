@@ -121,8 +121,17 @@ export class ChatService {
       if (options?.requireWritable && isClosed) {
         throw new ForbiddenException('Ticket is solved; chat is read-only');
       }
-    } else if (options?.requireWritable && room.status === 'closed') {
-      throw new ForbiddenException('Chat room is closed');
+    } else {
+      if (
+        actor.role !== 'agent' &&
+        actor.role !== 'admin' &&
+        room.ownerId !== actor.id
+      ) {
+        throw new ForbiddenException('You do not have access to this room');
+      }
+      if (options?.requireWritable && room.status === 'closed') {
+        throw new ForbiddenException('Chat room is closed');
+      }
     }
 
     return room;

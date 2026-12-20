@@ -20,13 +20,22 @@ describe('ChatController', () => {
     const controller = new ChatController(chatService as never);
 
     await controller.getRooms(user);
-    await controller.createRoom({ name: 'Queue' }, user);
+    await controller.createRoom({ name: 'Queue', ticketId: 't-1' }, user);
     await controller.getRoomMessages('r1', user);
 
-    expect(chatService.listRooms).toHaveBeenCalledWith(user);
-    expect(chatService.createRoom).toHaveBeenCalledWith({ name: 'Queue' }, user);
-    expect(chatService.assertRoomAccess).toHaveBeenCalledWith('r1', user);
-    expect(chatService.getMessages).toHaveBeenCalledWith('r1');
+    expect(chatService.listRooms).toHaveBeenCalledWith(user, undefined);
+    expect(chatService.createRoom).toHaveBeenCalledWith(
+      { name: 'Queue', ticketId: 't-1' },
+      user,
+      undefined,
+    );
+    expect(chatService.assertRoomAccess).toHaveBeenCalledWith(
+      'r1',
+      user,
+      undefined,
+      undefined,
+    );
+    expect(chatService.getMessages).toHaveBeenCalledWith('r1', user, undefined);
   });
 
   it('does not return messages when room access is refused', async () => {

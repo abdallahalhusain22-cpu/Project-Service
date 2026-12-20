@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ChatClientService } from './chat-client.service.js';
-import type { GatewayUser } from '../guards/gateway-user.guard.js';
+import { ChatClientService } from '../src/tickets/chat-client.service.js';
+import type { GatewayUser } from '../src/guards/gateway-user.guard.js';
 
 const actor: GatewayUser = {
   id: 'u-42',

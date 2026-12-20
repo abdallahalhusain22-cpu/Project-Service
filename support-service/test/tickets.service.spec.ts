@@ -5,8 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { TicketsService } from './tickets.service.js';
-import type { GatewayUser } from '../guards/gateway-user.guard.js';
+import { TicketsService } from '../src/tickets/tickets.service.js';
+import type { GatewayUser } from '../src/guards/gateway-user.guard.js';
 
 const VALID_ID = new Types.ObjectId().toString();
 const OTHER_ID = new Types.ObjectId().toString();
