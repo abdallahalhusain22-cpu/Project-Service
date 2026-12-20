@@ -1,3 +1,4 @@
+
 import {
   Controller,
   Get,
@@ -6,6 +7,9 @@ import {
   Param,
   Headers,
   UnauthorizedException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
   HttpCode,
   UseGuards,
   UseInterceptors,
@@ -13,10 +17,19 @@ import {
 
 import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'crypto';
+
 import { PaymentsService } from './payments.service';
-import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentWebhookDto } from './dto/payment-webhook.dto';
-import { ApiKeyGuard } from './guards/api-key.guard';
+
+import {
+  GatewayUserGuard,
+  CurrentUser,
+} from '../common/gateway-user.guard';
+
+import type {
+  GatewayUser,
+} from '../common/gateway-user.guard';
+
 import { ResponseInterceptor } from '../common/interceptors/response.interceptor';
 
 @Controller('payments')
@@ -28,9 +41,11 @@ export class PaymentsController {
   ) {}
 
   @Post()
-  @UseGuards(ApiKeyGuard)
-  create(@Body() createPaymentDto: CreatePaymentDto) {
-    return this.paymentsService.create(createPaymentDto);
+  @UseGuards(GatewayUserGuard)
+  create() {
+    throw new ServiceUnavailableException(
+      'Order verification is not configured yet',
+    );
   }
 
   @Post('webhook')
@@ -48,7 +63,9 @@ export class PaymentsController {
       !secret ||
       !expectedSecret
     ) {
-      throw new UnauthorizedException('Invalid webhook secret');
+      throw new UnauthorizedException(
+        'Invalid webhook secret',
+      );
     }
 
     const received = Buffer.from(secret);
@@ -58,27 +75,50 @@ export class PaymentsController {
       received.length !== expected.length ||
       !timingSafeEqual(received, expected)
     ) {
-      throw new UnauthorizedException('Invalid webhook secret');
+      throw new UnauthorizedException(
+        'Invalid webhook secret',
+      );
     }
 
     return this.paymentsService.handleWebhook(webhookDto);
   }
 
   @Get()
-  @UseGuards(ApiKeyGuard)
-  findAll() {
+  @UseGuards(GatewayUserGuard)
+  findAll(@CurrentUser() user: GatewayUser) {
+    if (user.role !== 'admin') {
+      throw new ForbiddenException(
+        'Admin access required',
+      );
+    }
+
     return this.paymentsService.findAll();
   }
 
-  @Get('user/:userId')
-  @UseGuards(ApiKeyGuard)
-  findByUser(@Param('userId') userId: string) {
-    return this.paymentsService.findByUser(userId);
+  @Get('me')
+  @UseGuards(GatewayUserGuard)
+  findMyPayments(@CurrentUser() user: GatewayUser) {
+    return this.paymentsService.findByUser(user.id);
   }
 
   @Get(':id')
-  @UseGuards(ApiKeyGuard)
-  findOne(@Param('id') id: string) {
-    return this.paymentsService.findOne(id);
+  @UseGuards(GatewayUserGuard)
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user: GatewayUser,
+  ) {
+    const payment =
+      await this.paymentsService.findOne(id);
+
+    if (
+      user.role !== 'admin' &&
+      payment.userId !== user.id
+    ) {
+      throw new NotFoundException(
+        'Payment not found',
+      );
+    }
+
+    return payment;
   }
 }

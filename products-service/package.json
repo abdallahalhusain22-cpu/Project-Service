@@ -1,0 +1,48 @@
+{
+  "name": "products-service",
+  "version": "0.0.1",
+  "description": "Campus Shop products, categories and live stock service",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main",
+    "lint": "oxlint --type-aware src/ test/",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:e2e": "jest --config ./test/jest-e2e.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/mongoose": "^12.0.2",
+    "@nestjs/observe": "^0.3.31",
+    "@nestjs/platform-express": "^12.7.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "mongoose": "^9.13.6",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/schematics": "^12.0.17",
+    "@nestjs/testing": "^12.7.2",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "@types/supertest": "^7.2.1",
+    "jest": "^30.0.0",
+    "prettier": "^3.10.3",
+    "source-map-support": "^0.5.21",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
+  }
+}

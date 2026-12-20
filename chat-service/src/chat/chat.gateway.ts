@@ -115,6 +115,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: JoinRoomPayload,
   ) {
     const user = getSocketUser(client);
+    await this.chatService.assertRoomAccess(payload.roomId, user);
 
     await client.leave(payload.roomId);
     client.to(payload.roomId).emit('room:user_left', {
@@ -130,6 +131,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: SendMessagePayload,
   ) {
     const user = getSocketUser(client);
+    // TODO(support-service): enforce ticket ownership for user.role === 'customer'
+
     const sender = user.name || user.email || user.id;
     const senderRole = user.role === 'customer' ? 'customer' : 'agent';
 
@@ -158,11 +161,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('typing:update')
-  handleTyping(
+  async handleTyping(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: TypingPayload,
   ) {
     const user = getSocketUser(client);
+    await this.chatService.assertRoomAccess(payload.roomId, user);
 
     client.to(payload.roomId).emit('typing:update', {
       roomId: payload.roomId,

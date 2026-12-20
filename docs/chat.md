@@ -27,7 +27,7 @@ Browser ──(Authorization: Bearer <JWT>)──► API Gateway ──(x-api-ke
 
 | Role | Room access | Notes |
 |---|---|---|
-| `customer` | Ticket-linked rooms | Strict ticket-ownership filtering is deferred until `support-service` exists |
+| `customer` | Only rooms they created | `ownerId` is saved from `x-user-id`. `ChatService.assertRoomAccess` checks it on HTTP and on every socket event |
 | `agent` | Broader support queues | Derived from `x-user-role` |
 | `admin` | Broader support queues | Derived from `x-user-role` |
 
@@ -74,7 +74,7 @@ Do not send `user`, `sender`, or `senderRole` from the client. `ValidationPipe` 
 
 - **auth-service**: supplies JWTs and user roles (`customer`, `agent`, `admin`).
 - **users-service**: independent (`profiles` collection and `/ws/users/socket.io` `/online` namespace); no `chat-service` changes required.
-- **support-service (future)**: will supply authoritative ticket ownership for scoping `customer` room access.
+- **support-service (future)**: can link rooms to tickets. Customer access is already limited by `ownerId`.
 
 ## Test it quickly
 

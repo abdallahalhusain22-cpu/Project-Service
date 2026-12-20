@@ -1,12 +1,24 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { UnauthorizedException } from '@nestjs/common';
 import { jest } from '@jest/globals';
 
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import type { GatewayUser } from '../common/gateway-user.guard';
 
 describe('NotificationsController', () => {
   let controller: NotificationsController;
+
+  const serviceSecret = 'test-service-secret';
+
+  const mockUser: GatewayUser = {
+    id: 'user-001',
+    email: 'test@example.com',
+    name: 'Test User',
+    role: 'customer',
+  };
 
   const mockNotification = {
     _id: '507f1f77bcf86cd799439011',
@@ -15,6 +27,13 @@ describe('NotificationsController', () => {
     message: 'Your payment has been completed.',
     type: 'payment',
     isRead: false,
+  };
+
+  const dto = {
+    userId: 'user-001',
+    title: 'Payment Successful',
+    message: 'Your payment has been completed.',
+    type: 'payment' as const,
   };
 
   const notificationsService = {
@@ -38,6 +57,20 @@ describe('NotificationsController', () => {
     })),
   };
 
+  const configService = {
+    get: jest.fn((key: string) => {
+      if (key === 'NOTIFICATION_SERVICE_SECRET') {
+        return serviceSecret;
+      }
+
+      if (key === 'INTERNAL_API_KEY') {
+        return 'test-api-key';
+      }
+
+      return undefined;
+    }),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -52,9 +85,7 @@ describe('NotificationsController', () => {
           },
           {
             provide: ConfigService,
-            useValue: {
-              get: jest.fn(() => 'test-api-key'),
-            },
+            useValue: configService,
           },
         ],
       }).compile();
@@ -68,48 +99,84 @@ describe('NotificationsController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('should create a notification', async () => {
-    const dto = {
-      userId: 'user-001',
-      title: 'Payment Successful',
-      message: 'Your payment has been completed.',
-      type: 'payment',
-    };
-
-    expect(await controller.create(dto)).toEqual(
-      mockNotification,
+  it('should create a notification with valid service secret', async () => {
+    const result = await controller.create(
+      serviceSecret,
+      dto,
     );
+
+    expect(result).toEqual(mockNotification);
 
     expect(
       notificationsService.create,
     ).toHaveBeenCalledWith(dto);
   });
 
-  it('should return user notifications', async () => {
+  it('should reject an invalid service secret', async () => {
+    await expect(
+      Promise.resolve().then(() =>
+        controller.create('wrong-secret', dto),
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+
     expect(
-      await controller.findByUser('user-001'),
-    ).toEqual([mockNotification]);
+      notificationsService.create,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should reject a missing service secret', async () => {
+    await expect(
+      Promise.resolve().then(() =>
+        controller.create('', dto),
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(
+      notificationsService.create,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should reject a missing server secret configuration', async () => {
+    configService.get.mockReturnValueOnce(undefined);
+
+    await expect(
+      Promise.resolve().then(() =>
+        controller.create(serviceSecret, dto),
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(
+      notificationsService.create,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should return authenticated user notifications', async () => {
+    const result =
+      await controller.findMyNotifications(mockUser);
+
+    expect(result).toEqual([mockNotification]);
 
     expect(
       notificationsService.findByUser,
-    ).toHaveBeenCalledWith('user-001');
+    ).toHaveBeenCalledWith(mockUser.id);
   });
 
-  it('should return unread notification count', async () => {
-    expect(
-      await controller.getUnreadCount('user-001'),
-    ).toEqual({
+  it('should return authenticated user unread count', async () => {
+    const result =
+      await controller.getUnreadCount(mockUser);
+
+    expect(result).toEqual({
       count: 1,
     });
 
     expect(
       notificationsService.getUnreadCount,
-    ).toHaveBeenCalledWith('user-001');
+    ).toHaveBeenCalledWith(mockUser.id);
   });
 
-  it('should mark a notification as read', async () => {
+  it('should mark an authenticated user notification as read', async () => {
     const result = await controller.markAsRead(
-      'user-001',
+      mockUser,
       mockNotification._id,
     );
 
@@ -119,19 +186,20 @@ describe('NotificationsController', () => {
       notificationsService.markAsRead,
     ).toHaveBeenCalledWith(
       mockNotification._id,
-      'user-001',
+      mockUser.id,
     );
   });
 
-  it('should mark all notifications as read', async () => {
-    expect(
-      await controller.markAllAsRead('user-001'),
-    ).toEqual({
+  it('should mark all authenticated user notifications as read', async () => {
+    const result =
+      await controller.markAllAsRead(mockUser);
+
+    expect(result).toEqual({
       modifiedCount: 1,
     });
 
     expect(
       notificationsService.markAllAsRead,
-    ).toHaveBeenCalledWith('user-001');
+    ).toHaveBeenCalledWith(mockUser.id);
   });
 });

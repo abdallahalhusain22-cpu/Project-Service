@@ -70,11 +70,12 @@ export class ChatController {
   }
 
   @Get('rooms/:roomId/messages')
-  getRoomMessages(
+  async getRoomMessages(
     @Param('roomId') roomId: string,
     @CurrentUser() user: GatewayUser,
     @Headers('authorization') authorization?: string,
   ) {
-    return this.chatService.getMessages(roomId, user, authorization);
+    await this.chatService.assertRoomAccess(roomId, user);
+    return this.chatService.getMessages(roomId);
   }
 }
