@@ -1,6 +1,7 @@
 // SSR page: rendered on the server for EVERY request. A new review is visible right away, and the
 // page is different for each visitor (your own reviews get Edit and Delete).
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { getServerToken, getServerUser } from "@/lib/auth-server";
 import { DeleteReview } from "./delete-review";
@@ -37,7 +38,7 @@ async function orNull<T>(request: Promise<T>): Promise<T | null> {
 export default async function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   const query = await searchParams;
   const product = typeof query.product === "string" && /^[0-9a-f]{24}$/i.test(query.product) ? query.product : "";
-  const page = Math.max(1, Math.trunc(Number(query.page)) || 1);
+  const page = typeof query.page === "string" && /^[1-9]\d{0,5}$/.test(query.page) ? Number(query.page) : 1;
 
   const token = await getServerToken();
   const [user, products, reviews, mine] = await Promise.all([
@@ -48,6 +49,8 @@ export default async function ReviewsPage({ searchParams }: PageProps<"/reviews"
   ]);
 
   const pageLink = (n: number) => `/reviews?${new URLSearchParams({ ...(product ? { product } : {}), page: String(n) })}`;
+  // For example after deleting the only review on the last page
+  if (reviews && page > reviews.pages) redirect(pageLink(reviews.pages));
 
   return (
     <>
