@@ -1,12 +1,16 @@
+
 import {
   WebSocketGateway,
   WebSocketServer,
   OnGatewayConnection,
 } from '@nestjs/websockets';
 
-import { ConfigService } from '@nestjs/config';
-import { Server, Socket } from 'socket.io';
-import { timingSafeEqual } from 'crypto';
+import { Namespace, Socket } from 'socket.io';
+
+import {
+  isGatewayKey,
+  userFromHeaders,
+} from '../common/gateway-user.guard';
 
 @WebSocketGateway({
   namespace: '/notifications',
@@ -15,44 +19,29 @@ export class NotificationsGateway
   implements OnGatewayConnection
 {
   @WebSocketServer()
-  server: Server;
-
-  constructor(
-    private readonly configService: ConfigService,
-  ) {}
+  server: Namespace;
 
   async handleConnection(client: Socket) {
-    const apiKey = client.handshake.auth?.apiKey;
-    const userId = client.handshake.auth?.userId;
+    const headers = client.handshake.headers;
 
-    const expectedKey =
-      this.configService.get<string>('INTERNAL_API_KEY');
-
-    if (
-      typeof apiKey !== 'string' ||
-      !expectedKey ||
-      typeof userId !== 'string' ||
-      !userId.trim()
-    ) {
+    if (!isGatewayKey(headers['x-api-key'])) {
       client.disconnect(true);
       return;
     }
 
-    const received = Buffer.from(apiKey);
-    const expected = Buffer.from(expectedKey);
+    const user = userFromHeaders(headers);
 
-    if (
-      received.length !== expected.length ||
-      !timingSafeEqual(received, expected)
-    ) {
+    if (!user) {
       client.disconnect(true);
       return;
     }
 
-    await client.join(`user:${userId}`);
+    client.data.user = user;
+
+    await client.join(`user:${user.id}`);
 
     client.emit('connected', {
-      userId,
+      userId: user.id,
       message: 'Notifications connected',
     });
   }
@@ -66,7 +55,10 @@ export class NotificationsGateway
       .emit('newNotification', notification);
   }
 
-  sendUnreadCount(userId: string, count: number) {
+  sendUnreadCount(
+    userId: string,
+    count: number,
+  ) {
     this.server
       .to(`user:${userId}`)
       .emit('unreadCount', { count });

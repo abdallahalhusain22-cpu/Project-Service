@@ -1,3 +1,4 @@
+
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -31,7 +32,11 @@ export class NotificationsClient {
       'NOTIFICATIONS_API_KEY',
     );
 
-    if (!url || !apiKey) {
+    const serviceSecret = this.configService.get<string>(
+      'NOTIFICATION_SERVICE_SECRET',
+    );
+
+    if (!url || !apiKey || !serviceSecret) {
       this.logger.warn(
         'Notifications configuration is missing',
       );
@@ -67,6 +72,7 @@ export class NotificationsClient {
           headers: {
             'Content-Type': 'application/json',
             'x-api-key': apiKey,
+            'x-service-secret': serviceSecret,
           },
 
           body: JSON.stringify(body),

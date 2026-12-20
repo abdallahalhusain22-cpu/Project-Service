@@ -1,19 +1,36 @@
-require('dotenv').config();
 
 const { io } = require('socket.io-client');
 
-console.log('Connecting to Notifications Service...');
+const token = process.env.TEST_JWT_TOKEN;
 
-const socket = io('http://localhost:4008/notifications', {
-  auth: {
-    apiKey: process.env.INTERNAL_API_KEY,
-    userId: 'user-001',
+if (!token) {
+  console.error('TEST_JWT_TOKEN is missing');
+  process.exit(1);
+}
+
+console.log('Connecting through API Gateway...');
+
+const socket = io('http://localhost:4000/notifications', {
+  path: '/ws/notifications/socket.io',
+
+  query: {
+    token: token,
   },
+
   transports: ['websocket'],
+
+  reconnection: false,
+
+  timeout: 10000,
 });
 
 socket.on('connected', (data) => {
   console.log('Connected successfully:', data);
+
+  console.log(
+    'Transport:',
+    socket.io.engine.transport.name,
+  );
 });
 
 socket.on('newNotification', (data) => {
@@ -29,5 +46,7 @@ socket.on('disconnect', (reason) => {
 });
 
 socket.on('connect_error', (error) => {
-  console.log('Connection Error:', error.message);
+  console.error('Connection Error:', error.message);
+  socket.close();
+  process.exitCode = 1;
 });
