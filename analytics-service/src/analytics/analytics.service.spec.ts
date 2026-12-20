@@ -9,7 +9,7 @@ import { CreateEventDto } from './dto/create-event.dto.js';
 import type { ShopEvent } from './event.schema.js';
 
 const paid = {
-  eventId: 'order-paid-1', type: 'order.paid', orderId: '64b0000000000000000000aa', amount: 900,
+  eventId: 'order-paid-1', type: 'order.paid', orderId: '64b0000000000000000000aa', amount: 1900,
   items: [{ productId: 'p1', name: 'Hoodie', price: 450, quantity: 2 }],
 } as const;
 const asDto = (body: object) => plainToInstance(CreateEventDto, body);
@@ -19,7 +19,6 @@ function setup() {
   const model = {
     create: vi.fn((): Promise<unknown> => Promise.resolve({})),
     aggregate: vi.fn((): Promise<unknown[]> => Promise.resolve([])),
-    countDocuments: vi.fn(() => Promise.resolve(0)),
     find: vi.fn(() => query),
   };
   const shop = { reviewStats: () => Promise.resolve(null), stock: () => Promise.resolve(null) };
@@ -58,7 +57,7 @@ describe('AnalyticsService', () => {
     await vi.advanceTimersByTimeAsync(400);
     expect(received).toHaveLength(2);
 
-    model.countDocuments.mockRejectedValueOnce(new Error('database is down'));
+    model.aggregate.mockRejectedValueOnce(new Error('database is down'));
     await service.record(asDto(paid));
     await vi.advanceTimersByTimeAsync(400);
     expect(received).toHaveLength(2); // the failed update is skipped
@@ -69,7 +68,7 @@ describe('AnalyticsService', () => {
   });
 
   it('writes one readable line per event', () => {
-    expect(toActivity(paid as unknown as ShopEvent).text).toBe('Order #0000aa paid, 900 EGP');
+    expect(toActivity(paid as unknown as ShopEvent).text).toBe('Order #0000aa paid, 1,900 EGP');
     const review = { eventId: 'r1', type: 'review.created', userName: 'Mona', productName: 'Hoodie', rating: 5 } as ShopEvent;
     expect(toActivity(review).text).toBe('Mona rated Hoodie 5/5');
   });

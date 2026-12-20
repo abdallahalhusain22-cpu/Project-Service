@@ -11,6 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "simulate": "node scripts/simulate-orders.mjs",
     "lint": "oxlint --type-aware src/",
     "test": "vitest run",
     "test:watch": "vitest"

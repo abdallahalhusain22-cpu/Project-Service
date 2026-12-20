@@ -17,7 +17,6 @@ export type Activity = { id: string; type: EventType; text: string; at?: Date };
 export type Summary = {
   revenue: number;
   ordersPaid: number;
-  ordersCreated: number;
   unitsSold: number;
   salesByDay: DaySales[];
   bestSellers: BestSeller[];
@@ -73,9 +72,8 @@ export class AnalyticsService {
   }
 
   async summary(): Promise<Summary> {
-    const [totals, ordersCreated, salesByDay, bestSellers, recent, reviews, products] = await Promise.all([
+    const [totals, salesByDay, bestSellers, recent, reviews, products] = await Promise.all([
       this.totals(),
-      this.events.countDocuments({ type: 'order.created' }),
       this.salesByDay(),
       this.bestSellers(5),
       this.events.find().sort({ createdAt: -1, _id: -1 }).limit(RECENT).lean(),
@@ -84,7 +82,6 @@ export class AnalyticsService {
     ]);
     return {
       ...totals,
-      ordersCreated,
       salesByDay,
       bestSellers,
       reviews,
@@ -144,12 +141,13 @@ export class AnalyticsService {
 }
 
 const shortId = (id = '') => `#${id.slice(-6)}`;
+const money = (amount = 0) => `${amount.toLocaleString('en-US')} EGP`;
 
 // One line of the "Latest activity" list
 export function toActivity(event: ShopEvent): Activity {
   const texts: Record<EventType, () => string> = {
-    'order.created': () => `New order ${shortId(event.orderId)}, ${event.amount} EGP`,
-    'order.paid': () => `Order ${shortId(event.orderId)} paid, ${event.amount} EGP`,
+    'order.created': () => `New order ${shortId(event.orderId)}, ${money(event.amount)}`,
+    'order.paid': () => `Order ${shortId(event.orderId)} paid, ${money(event.amount)}`,
     'review.created': () => `${event.userName} rated ${event.productName} ${event.rating}/5`,
   };
   return { id: event.eventId, type: event.type, text: texts[event.type](), at: event.createdAt };
