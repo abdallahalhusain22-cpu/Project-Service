@@ -6,7 +6,6 @@ import {
   UnauthorizedException,
   ForbiddenException,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 
 import { jest } from '@jest/globals';
@@ -58,7 +57,7 @@ describe('PaymentsController', () => {
   };
 
   const mockPaymentsService = {
-    create: jest.fn(),
+    createForOrder: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
     findByUser: jest.fn(),
@@ -107,14 +106,18 @@ describe('PaymentsController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('should block payment creation until order verification is configured', () => {
-    expect(() =>
-      controller.create(),
-    ).toThrow(ServiceUnavailableException);
+  it('should create a payment for the authenticated user order', async () => {
+    mockPaymentsService.createForOrder.mockReturnValue(
+      Promise.resolve(mockPayment),
+    );
 
+    const dto = { orderId: 'order-001', method: 'card' as const };
+    const result = await controller.create(dto, mockUser);
+
+    expect(result).toEqual(mockPayment);
     expect(
-      mockPaymentsService.create,
-    ).not.toHaveBeenCalled();
+      mockPaymentsService.createForOrder,
+    ).toHaveBeenCalledWith(dto, mockUser);
   });
 
   it('should allow admins to return all payments', async () => {

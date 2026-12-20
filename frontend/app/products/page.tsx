@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import Link from "next/link";
+import AddToCartButton from "@/components/AddToCartButton";
 
 type Product = {
   _id: string;
@@ -37,6 +38,7 @@ export default async function ProductsPage() {
               <p>Category: {product.category}</p>
               <h3>{product.price.toLocaleString()} EGP</h3>
               <p>Stock: {product.stock}</p>
+              <AddToCartButton productId={product._id} stock={product.stock} />
             </article>
           ))}
         </div>

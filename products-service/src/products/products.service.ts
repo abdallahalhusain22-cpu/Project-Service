@@ -1,7 +1,7 @@
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { isValidObjectId, Model } from 'mongoose';
 import { Subject } from 'rxjs';
 import { Product, ProductDocument } from './product.schema';
 
@@ -19,6 +19,9 @@ export class ProductsService {
   }
 
   async findOne(id: string) {
+    if (!isValidObjectId(id)) {
+      throw new NotFoundException('Product not found');
+    }
     const product = await this.productModel.findById(id).exec();
     if (!product) throw new NotFoundException('Product not found');
     return product;

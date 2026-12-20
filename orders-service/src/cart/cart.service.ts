@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   BadRequestException,
@@ -17,11 +16,13 @@ export class CartService {
   ) {}
 
   getCart(userId: string) {
-    return this.orderModel.findOne({
-      userId,
-      isPaid: false,
-      status: 'pending',
-    }).exec();
+    return this.orderModel
+      .findOne({
+        userId,
+        isPaid: false,
+        status: 'cart',
+      })
+      .exec();
   }
 
   async addToCart(
@@ -36,14 +37,20 @@ export class CartService {
       throw new BadRequestException('Invalid product or quantity');
     }
 
-    const productsUrl =
-      process.env.PRODUCTS_SERVICE_URL ?? 'http://localhost:4003';
+    const productsUrl = (
+      process.env.PRODUCTS_SERVICE_URL ?? 'http://localhost:4003'
+    ).replace(/\/+$/, '');
+    const headers: Record<string, string> = {};
+    if (process.env.INTERNAL_API_KEY) {
+      headers['x-api-key'] = process.env.INTERNAL_API_KEY;
+    }
 
     let response: Response;
 
     try {
       response = await fetch(
         `${productsUrl}/products/${encodeURIComponent(item.productId)}`,
+        { headers },
       );
     } catch {
       throw new ServiceUnavailableException(
@@ -70,7 +77,7 @@ export class CartService {
         userId,
         items: [],
         totalPrice: 0,
-        status: 'pending',
+        status: 'cart',
         isPaid: false,
       });
     }
@@ -99,10 +106,12 @@ export class CartService {
   }
 
   async clearCart(userId: string) {
-    return this.orderModel.findOneAndDelete({
-      userId,
-      isPaid: false,
-      status: 'pending',
-    }).exec();
+    return this.orderModel
+      .findOneAndDelete({
+        userId,
+        isPaid: false,
+        status: 'cart',
+      })
+      .exec();
   }
 }

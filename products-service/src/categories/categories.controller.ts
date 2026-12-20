@@ -7,24 +7,29 @@ import {
   Patch,
   Delete,
   Param,
+  UseGuards,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
+import { AdminGuard, GatewayGuard } from '../common/gateway-auth';
 
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
+  @UseGuards(GatewayGuard)
   findAll() {
     return this.categoriesService.findAll();
   }
 
   @Post()
+  @UseGuards(AdminGuard)
   create(@Body() data: { name: string }) {
     return this.categoriesService.create(data);
   }
 
   @Patch(':id')
+  @UseGuards(AdminGuard)
   update(
     @Param('id') id: string,
     @Body() data: { name: string },
@@ -33,6 +38,7 @@ export class CategoriesController {
   }
 
   @Delete(':id')
+  @UseGuards(AdminGuard)
   remove(@Param('id') id: string) {
     return this.categoriesService.remove(id);
   }

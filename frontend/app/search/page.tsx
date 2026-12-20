@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
+import AddToCartButton from "@/components/AddToCartButton";
 
 type Product = {
   _id: string;
@@ -73,6 +74,7 @@ export default function SearchPage() {
             <p>Category: {product.category}</p>
             <p>Price: {product.price.toLocaleString()} EGP</p>
             <p>Stock: {product.stock}</p>
+            <AddToCartButton productId={product._id} stock={product.stock} />
           </article>
         ))}
       </div>
