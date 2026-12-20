@@ -1,42 +1,44 @@
-import { GATEWAY_URL } from "@/lib/api";
 
-// SSR example: rendered on every request, so the status is always fresh.
-type ServiceStatus = { service: string; owner: string; url: string; status: string };
+import { api } from "@/lib/api";
 
-async function getStatus(): Promise<ServiceStatus[] | null> {
+type Product = {
+  _id: string;
+  name: string;
+  price: number;
+  stock: number;
+  category: string;
+};
+
+export default async function ProductsPage() {
+  let products: Product[] = [];
+
   try {
-    const res = await fetch(`${GATEWAY_URL}/health/services`, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()).services;
-  } catch {
-    return null;
+    products = await api<Product[]>("/products", {
+      cache: "no-store",
+    });
+  } catch (error) {
+    console.error("Failed to load products:", error);
   }
-}
 
-export default async function Home() {
-  const services = await getStatus();
   return (
-    <>
-      <h1>Campus Shop</h1>
-      <p className="muted">Online shop for the university. Built with Next.js and NestJS microservices behind one API Gateway.</p>
+    <main>
+      <h1>Products</h1>
+      <p className="muted">Browse products available in Campus Shop.</p>
 
-      <h2>Services status</h2>
-      {services === null ? (
-        <p className="error">The API Gateway is not running on {GATEWAY_URL}. Start it with <code>cd api-gateway</code> then <code>npm run start:dev</code>.</p>
+      {products.length === 0 ? (
+        <p>No products available yet.</p>
       ) : (
-        <table>
-          <thead><tr><th>Service</th><th>Owner</th><th>Status</th></tr></thead>
-          <tbody>
-            {services.map((s) => (
-              <tr key={s.service}>
-                <td>{s.service}</td>
-                <td>{s.owner}</td>
-                <td><span className={s.status === "up" ? "badge up" : "badge down"}>{s.status}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="product-grid">
+          {products.map((product) => (
+            <article className="card" key={product._id}>
+              <h2>{product.name}</h2>
+              <p>Category: {product.category}</p>
+              <h3>{product.price.toLocaleString()} EGP</h3>
+              <p>Stock: {product.stock}</p>
+            </article>
+          ))}
+        </div>
       )}
-    </>
+    </main>
   );
 }

@@ -1,7 +1,9 @@
+
 import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 
 import {
@@ -55,10 +57,7 @@ export class PaymentsService {
   }
 
   async findAll() {
-    return this.paymentModel
-      .find()
-      .sort({ createdAt: -1 })
-      .exec();
+    return this.paymentModel.find().sort({ createdAt: -1 }).exec();
   }
 
   async findOne(id: string) {
@@ -66,9 +65,7 @@ export class PaymentsService {
       throw new NotFoundException('Payment not found');
     }
 
-    const payment = await this.paymentModel
-      .findById(id)
-      .exec();
+    const payment = await this.paymentModel.findById(id).exec();
 
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -86,20 +83,17 @@ export class PaymentsService {
 
   async handleWebhook(webhookDto: PaymentWebhookDto) {
     const session = await this.connection.startSession();
+    let payment: PaymentDocument | null = null;
 
     try {
-      return await session.withTransaction(async () => {
-        let payment = await this.paymentModel
+      payment = await session.withTransaction(async () => {
+        let currentPayment = await this.paymentModel
           .findOneAndUpdate(
             {
               transactionId: webhookDto.transactionId,
               status: 'pending',
             },
-            {
-              $set: {
-                status: webhookDto.status,
-              },
-            },
+            { $set: { status: webhookDto.status } },
             {
               returnDocument: 'after',
               runValidators: true,
@@ -108,63 +102,78 @@ export class PaymentsService {
           )
           .exec();
 
-        if (!payment) {
-          payment = await this.paymentModel
-            .findOne({
-              transactionId: webhookDto.transactionId,
-            })
+        if (!currentPayment) {
+          currentPayment = await this.paymentModel
+            .findOne({ transactionId: webhookDto.transactionId })
             .session(session)
             .exec();
 
-          if (!payment) {
-            throw new NotFoundException(
-              'Transaction not found',
-            );
+          if (!currentPayment) {
+            throw new NotFoundException('Transaction not found');
           }
 
-          if (payment.status !== webhookDto.status) {
-            throw new ConflictException(
-              'Payment already processed',
-            );
+          if (currentPayment.status !== webhookDto.status) {
+            throw new ConflictException('Payment already processed');
           }
         }
 
         const eventId =
-          `payment-${webhookDto.transactionId}-${payment.status}`;
+          `payment-${webhookDto.transactionId}-${currentPayment.status}`;
 
         await this.outboxModel.updateOne(
           { eventId },
           {
             $setOnInsert: {
               eventId,
-
-              paymentTransactionId:
-                webhookDto.transactionId,
-
+              paymentTransactionId: webhookDto.transactionId,
               payload: {
-                userId: payment.userId,
-                orderId: payment.orderId,
+                userId: currentPayment.userId,
+                orderId: currentPayment.orderId,
                 transactionId: webhookDto.transactionId,
-                amount: payment.amount,
-                currency: payment.currency,
-                status: payment.status,
+                amount: currentPayment.amount,
+                currency: currentPayment.currency,
+                status: currentPayment.status,
               },
-
               status: 'pending',
               attempts: 0,
               nextAttemptAt: new Date(),
             },
           },
-          {
-            upsert: true,
-            session,
-          },
+          { upsert: true, session },
         );
 
-        return payment;
+        return currentPayment;
       });
     } finally {
       await session.endSession();
     }
+
+    if (payment?.status === 'completed') {
+      const baseUrl = (
+        process.env.ORDERS_SERVICE_URL || 'http://localhost:4006'
+      ).replace(/\/+$/, '');
+
+      const apiKey = process.env.INTERNAL_API_KEY;
+
+      if (!apiKey) {
+        throw new ServiceUnavailableException('Missing internal API key');
+      }
+
+      const response = await fetch(
+        `${baseUrl}/orders/internal/${encodeURIComponent(payment.orderId)}/paid`,
+        {
+          method: 'PATCH',
+          headers: { 'x-api-key': apiKey },
+        },
+      );
+
+      if (!response.ok) {
+        throw new ServiceUnavailableException(
+          `Orders Service returned ${response.status}`,
+        );
+      }
+    }
+
+    return payment;
   }
 }
