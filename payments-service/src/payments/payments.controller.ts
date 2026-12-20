@@ -9,7 +9,6 @@ import {
   UnauthorizedException,
   ForbiddenException,
   NotFoundException,
-  ServiceUnavailableException,
   HttpCode,
   UseGuards,
   UseInterceptors,
@@ -19,6 +18,7 @@ import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'crypto';
 
 import { PaymentsService } from './payments.service';
+import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentWebhookDto } from './dto/payment-webhook.dto';
 
 import {
@@ -42,9 +42,13 @@ export class PaymentsController {
 
   @Post()
   @UseGuards(GatewayUserGuard)
-  create() {
-    throw new ServiceUnavailableException(
-      'Order verification is not configured yet',
+  create(
+    @Body() createPaymentDto: CreatePaymentDto,
+    @CurrentUser() user: GatewayUser,
+  ) {
+    return this.paymentsService.createForOrder(
+      createPaymentDto,
+      user,
     );
   }
 

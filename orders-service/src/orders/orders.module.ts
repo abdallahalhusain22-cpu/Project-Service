@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { OrdersController } from './orders.controller';
 import { InternalOrdersController } from './internal-orders.controller';
 import { OrdersService } from './orders.service';
+import { AnalyticsClient } from './analytics.client';
 import { Order, OrderSchema } from './order.schema';
 
 @Module({
@@ -16,7 +17,7 @@ import { Order, OrderSchema } from './order.schema';
     OrdersController,
     InternalOrdersController,
   ],
-  providers: [OrdersService],
+  providers: [OrdersService, AnalyticsClient],
   exports: [OrdersService],
 })
 export class OrdersModule {}

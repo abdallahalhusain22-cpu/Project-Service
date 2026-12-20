@@ -1,5 +1,6 @@
-
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { getServerToken, getServerUser } from "@/lib/auth-server";
 
 type OrderItem = {
   productId: string;
@@ -17,18 +18,28 @@ type Order = {
   isPaid: boolean;
 };
 
-const USER_ID = "user123";
-
 export default async function OrdersPage() {
+  const [token, user] = await Promise.all([getServerToken(), getServerUser()]);
+
+  if (!token || !user) {
+    return (
+      <main>
+        <h1>My Orders</h1>
+        <p>
+          Please <Link href="/login">log in</Link> to view your orders.
+        </p>
+      </main>
+    );
+  }
+
   let orders: Order[] = [];
   let error = "";
 
   try {
     orders = await api<Order[]>("/orders", {
+      token,
       cache: "no-store",
     });
-
-    orders = orders.filter((order) => order.userId === USER_ID);
   } catch {
     error = "Could not load your orders.";
   }
@@ -36,12 +47,14 @@ export default async function OrdersPage() {
   return (
     <main>
       <h1>My Orders</h1>
-      <p className="muted">Your order history.</p>
+      <p className="muted">Order history for {user.name || user.email}.</p>
 
       {error ? (
         <p className="error">{error}</p>
       ) : orders.length === 0 ? (
-        <p>You have no orders yet.</p>
+        <p>
+          You have no orders yet. <Link href="/products">Browse products →</Link>
+        </p>
       ) : (
         orders.map((order) => (
           <article className="card" key={order._id}>
@@ -50,10 +63,17 @@ export default async function OrdersPage() {
             <p>Payment: {order.isPaid ? "Paid" : "Not paid"}</p>
             {order.items.map((item, index) => (
               <p key={`${item.productId}-${index}`}>
-                {item.name} × {item.quantity}
+                {item.name} × {item.quantity} ({item.price.toLocaleString()} EGP)
               </p>
             ))}
             <h3>Total: {order.totalPrice.toLocaleString()} EGP</h3>
+            {!order.isPaid && (
+              <p style={{ marginTop: 10 }}>
+                <Link href={`/checkout?orderId=${encodeURIComponent(order._id)}`}>
+                  Pay Now →
+                </Link>
+              </p>
+            )}
           </article>
         ))
       )}

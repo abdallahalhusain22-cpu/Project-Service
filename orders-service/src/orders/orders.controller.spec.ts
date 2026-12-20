@@ -1,12 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrdersController } from './orders.controller';
+import { OrdersService } from './orders.service';
 
 describe('OrdersController', () => {
   let controller: OrdersController;
+  const ordersService = {
+    create: jest.fn(),
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+  };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrdersController],
+      providers: [{ provide: OrdersService, useValue: ordersService }],
     }).compile();
 
     controller = module.get<OrdersController>(OrdersController);

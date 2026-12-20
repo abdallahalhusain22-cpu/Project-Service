@@ -1,8 +1,6 @@
 import {
   IsString,
   IsNotEmpty,
-  IsNumber,
-  IsPositive,
   IsIn,
 } from 'class-validator';
 
@@ -12,14 +10,6 @@ export class CreatePaymentDto {
   orderId: string;
 
   @IsString()
-  @IsNotEmpty()
-  userId: string;
-
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @IsPositive()
-  amount: number;
-
-  @IsString()
   @IsIn(['card', 'cash', 'wallet'])
-  method: string;
+  method: 'card' | 'cash' | 'wallet';
 }

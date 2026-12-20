@@ -65,7 +65,7 @@ describe('Payments API (e2e)', () => {
   };
 
   const mockPaymentsService = {
-    create: jest.fn(async () => mockPayment),
+    createForOrder: jest.fn(async () => mockPayment),
 
     findAll: jest.fn(async () => [mockPayment]),
 
@@ -327,35 +327,52 @@ describe('Payments API (e2e)', () => {
       .set('x-api-key', apiKey)
       .send({
         orderId: 'order-001',
-        amount: 500,
         method: 'card',
       })
       .expect(401);
 
     expect(
-      mockPaymentsService.create,
+      mockPaymentsService.createForOrder,
     ).not.toHaveBeenCalled();
   });
 
-  it('POST /payments - should block creation until order verification is configured', async () => {
+  it('POST /payments - should reject client-supplied amount or userId', async () => {
     await request(app.getHttpServer())
       .post('/payments')
       .set(customerHeaders)
       .send({
         orderId: 'order-001',
         userId: 'user-001',
-        amount: 500,
+        amount: 1,
         method: 'card',
       })
-      .expect(503)
+      .expect(400);
+
+    expect(
+      mockPaymentsService.createForOrder,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('POST /payments - should create payment for verified order', async () => {
+    await request(app.getHttpServer())
+      .post('/payments')
+      .set(customerHeaders)
+      .send({
+        orderId: 'order-001',
+        method: 'card',
+      })
+      .expect(201)
       .expect(({ body }) => {
-        expect(body.success).toBe(false);
-        expect(body.statusCode).toBe(503);
+        expect(body.success).toBe(true);
+        expect(body.data).toEqual(mockPayment);
       });
 
     expect(
-      mockPaymentsService.create,
-    ).not.toHaveBeenCalled();
+      mockPaymentsService.createForOrder,
+    ).toHaveBeenCalledWith(
+      { orderId: 'order-001', method: 'card' },
+      expect.objectContaining({ id: 'user-001', role: 'customer' }),
+    );
   });
 
   // 7. Webhook Security

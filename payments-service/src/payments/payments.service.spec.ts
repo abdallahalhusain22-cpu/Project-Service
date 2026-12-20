@@ -7,6 +7,7 @@ import {
 import {
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import { jest } from '@jest/globals';
@@ -29,12 +30,23 @@ describe('PaymentsService', () => {
     transactionId: 'transaction-001',
   };
 
-  const paymentModel = {
-    find: jest.fn(),
-    findById: jest.fn(),
-    findOne: jest.fn(),
-    findOneAndUpdate: jest.fn(),
-  };
+  const paymentModel = Object.assign(
+    jest.fn((data: Record<string, unknown>) => ({
+      ...data,
+      save: jest.fn(async () => ({ _id: mockPayment._id, ...data })),
+    })),
+    {
+      find: jest.fn(),
+      findById: jest.fn(),
+      findOne: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+    },
+  );
+
+  const originalApiKey = process.env.INTERNAL_API_KEY;
+  const originalOrdersSecret = process.env.ORDERS_SERVICE_SECRET;
+  const originalOrdersUrl = process.env.ORDERS_SERVICE_URL;
+  const originalFetch = global.fetch;
 
   const outboxModel = {
     updateOne: jest.fn(),
@@ -54,6 +66,14 @@ describe('PaymentsService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    process.env.INTERNAL_API_KEY = 'test-internal-key';
+    process.env.ORDERS_SERVICE_SECRET = 'test-orders-secret';
+    process.env.ORDERS_SERVICE_URL = 'http://localhost:4006';
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
 
     const module: TestingModule =
       await Test.createTestingModule({
@@ -77,6 +97,16 @@ describe('PaymentsService', () => {
     service = module.get<PaymentsService>(
       PaymentsService,
     );
+  });
+
+  afterEach(() => {
+    if (originalApiKey === undefined) delete process.env.INTERNAL_API_KEY;
+    else process.env.INTERNAL_API_KEY = originalApiKey;
+    if (originalOrdersSecret === undefined) delete process.env.ORDERS_SERVICE_SECRET;
+    else process.env.ORDERS_SERVICE_SECRET = originalOrdersSecret;
+    if (originalOrdersUrl === undefined) delete process.env.ORDERS_SERVICE_URL;
+    else process.env.ORDERS_SERVICE_URL = originalOrdersUrl;
+    global.fetch = originalFetch;
   });
 
   it('should be defined', () => {
@@ -137,6 +167,56 @@ describe('PaymentsService', () => {
     });
   });
 
+  it('should create payment using verified order price and owner', async () => {
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        _id: 'order-001',
+        userId: 'user-001',
+        totalPrice: 750,
+        status: 'pending',
+        isPaid: false,
+      }),
+    }));
+
+    const created = await service.createForOrder(
+      { orderId: 'order-001', method: 'card' },
+      { id: 'user-001', role: 'customer' },
+    );
+
+    expect(created).toEqual(
+      expect.objectContaining({
+        orderId: 'order-001',
+        userId: 'user-001',
+        amount: 750,
+        method: 'card',
+        status: 'pending',
+      }),
+    );
+  });
+
+  it('should reject creating payment for another user order', async () => {
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        _id: 'order-001',
+        userId: 'user-001',
+        totalPrice: 750,
+        status: 'pending',
+        isPaid: false,
+      }),
+    }));
+
+    await expect(
+      service.createForOrder(
+        { orderId: 'order-001', method: 'card' },
+        { id: 'user-002', role: 'customer' },
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('should complete payment and create outbox event', async () => {
     paymentModel.findOneAndUpdate.mockReturnValue({
       exec: jest.fn(async () => mockPayment),
@@ -166,6 +246,16 @@ describe('PaymentsService', () => {
     );
 
     expect(session.endSession).toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledWith(
+      'http://localhost:4006/orders/internal/order-001/paid',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: {
+          'x-api-key': 'test-internal-key',
+          'x-service-secret': 'test-orders-secret',
+        },
+      }),
+    );
   });
 
   it('should reject unknown transaction', async () => {
