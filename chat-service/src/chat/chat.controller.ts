@@ -75,7 +75,7 @@ export class ChatController {
     @CurrentUser() user: GatewayUser,
     @Headers('authorization') authorization?: string,
   ) {
-    await this.chatService.assertRoomAccess(roomId, user);
-    return this.chatService.getMessages(roomId);
+    await this.chatService.assertRoomAccess(roomId, user, undefined, authorization);
+    return this.chatService.getMessages(roomId, user, authorization);
   }
 }

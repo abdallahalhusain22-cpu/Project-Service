@@ -23,11 +23,24 @@ Browser ──(Authorization: Bearer <JWT>)──► API Gateway ──(x-api-ke
 | chat-service | `MONGODB_URI` | MongoDB connection string |
 | frontend | `NEXT_PUBLIC_GATEWAY_URL` / `NEXT_PUBLIC_API_GATEWAY_URL` | gateway base URL (never `INTERNAL_API_KEY`) |
 
+## API endpoints
+
+All routes below are guarded by `GatewayUserGuard` and forwarded through the API Gateway under `/api/chat/...`:
+
+| Method | Route | Body / Params | Access & behavior |
+|---|---|---|---|
+| `GET` | `/chat/rooms` | – | Lists rooms; `agent`/`admin` see all rooms, while other roles only get rooms tied to tickets they can access |
+| `POST` | `/chat/rooms` | `CreateRoomDto` (`ticketId`, optional `name`) | Rejects rooms without `ticketId` (`ForbiddenException`); delegates to `getOrCreateRoomByTicket` |
+| `GET` | `/chat/rooms/by-ticket/:ticketId` | `:ticketId` | Checks ticket access via `SupportClientService`, syncs room status (`solved` -> `closed`, else `open`), and returns/creates the room |
+| `POST` | `/chat/rooms/by-ticket/:ticketId` | `:ticketId` | Idempotent ticket-room provisioning (handles duplicate-key races on `ticketId`) |
+| `PATCH` | `/chat/rooms/by-ticket/:ticketId/status` | `:ticketId`, `UpdateRoomStatusDto` (`status`) | Checks ticket access and updates room `status` (`open` or `closed`) |
+| `GET` | `/chat/rooms/:roomId/messages` | `:roomId` | returns messages for room `roomId`, sorted by `createdAt` ascending |
+
 ## Roles and access
 
 | Role | Room access | Notes |
 |---|---|---|
-| `customer` | Only rooms they created | `ownerId` is saved from `x-user-id`. `ChatService.assertRoomAccess` checks it on HTTP and on every socket event |
+| `customer` | Only rooms tied to tickets they own/can access | Checked via `SupportClientService.assertCanAccessTicket` and filtered room listings |
 | `agent` | Broader support queues | Derived from `x-user-role` |
 | `admin` | Broader support queues | Derived from `x-user-role` |
 
@@ -41,8 +54,8 @@ Do not send `user`, `sender`, or `senderRole` from the client. `ValidationPipe` 
 
 ## Frontend integration
 
-- `lib/chat-client.ts`: `fetchRooms(token)`, `createChatRoom(payload, token)`, and `createChatSocket(token)` attach `Authorization: Bearer <token>` and handshake credentials from `auth.ts`.
-- `app/chat/page.tsx`: gates on `getToken()` / `getStoredUser()` / `onAuthChange`, renders server-persisted `sender` and `senderRole`, and uses `React.SubmitEvent` on form handlers.
+- `lib/chat-client.ts`: `fetchRooms(token)`, `getOrCreateRoomByTicket(ticketId, token)`, and `createChatSocket(token)` attach `Authorization: Bearer <token>` and handshake credentials from `auth.ts`.
+- `app/chat/page.tsx`: gates on `getToken()` / `getStoredUser()` / `onAuthChange`, opens ticket-linked rooms (`/chat?ticketId=...`), enforces read-only state on `closed` rooms, renders server-persisted `sender` and `senderRole`, and uses `SubmitEvent` on form handlers.
 
 ## CSS Classes
 
@@ -54,8 +67,7 @@ Do not send `user`, `sender`, or `senderRole` from the client. `ValidationPipe` 
   - `.chat-name-input` — display name input (legacy/unused in server-derived flow)
   - `.chat-role-select` — role selector (legacy/unused in server-derived flow)
   - `.chat-layout` — two-column sidebar + thread grid
-  - `.chat-room-form` — room creation form
-  - `.chat-room-list` — scrollable list of rooms
+  - `.chat-room-list` — scrollable list of ticket rooms
   - `.chat-room-item` — room selector button (modifiers: `.is-active`)
   - `.chat-room-title` — room name label
   - `.chat-room-meta` — secondary room metadata
@@ -74,17 +86,17 @@ Do not send `user`, `sender`, or `senderRole` from the client. `ValidationPipe` 
 
 - **auth-service**: supplies JWTs and user roles (`customer`, `agent`, `admin`).
 - **users-service**: independent (`profiles` collection and `/ws/users/socket.io` `/online` namespace); no `chat-service` changes required.
-- **support-service (future)**: can link rooms to tickets. Customer access is already limited by `ownerId`.
+- **support-service**: provisions rooms via `POST /chat/rooms/by-ticket/:ticketId` and syncs ticket status (`solved` -> `closed`, otherwise `open`). Real-time presence tracking was rolled back pending a TTL/heartbeat or Redis-backed design.
 
 ## Test it quickly
 
 ```powershell
-# Unauthenticated request through gateway -> 401
-curl.exe http://localhost:4000/api/chat/rooms
+# Run the full Vitest suite in chat-service
+cd chat-service; npx vitest run
 
-# Direct bypass without x-api-key -> 401
-curl.exe http://localhost:4003/chat/rooms
+# Watch mode during development
+cd chat-service; npx vitest
 
-# Authenticated request through gateway
-curl.exe http://localhost:4000/api/chat/rooms -H "Authorization: Bearer <accessToken>"
+# Run a single test file
+cd chat-service; npx vitest run src/chat/chat.service.spec.ts
 ```
