@@ -1,12 +1,19 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {ForbiddenException, Injectable, NotFoundException} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ChatRoom, ChatRoomDocument } from '../schemas/chat-room.schema.js';
-import { ChatMessage, ChatMessageDocument } from '../schemas/chat-message.schema.js';
+import {
+  ChatMessage,
+  ChatMessageDocument,
+} from '../schemas/chat-message.schema.js';
 import { CreateRoomDto, SendMessagePayload } from './dto/chat.dto.js';
 import type { GatewayUser } from '../guards/gateway-user.guard.js';
+import { SupportClientService } from './support-client.service.js';
 
-export type AuthenticatedMessageInput = Omit<SendMessagePayload, 'sender' | 'senderRole'> & {
+export type AuthenticatedMessageInput = Omit<
+  SendMessagePayload,
+  'sender' | 'senderRole'
+> & {
   sender: string;
   senderRole: 'customer' | 'agent' | 'system';
 };
@@ -15,31 +22,87 @@ export type AuthenticatedMessageInput = Omit<SendMessagePayload, 'sender' | 'sen
 export class ChatService {
   constructor(
     @InjectModel(ChatRoom.name) private roomModel: Model<ChatRoomDocument>,
-    @InjectModel(ChatMessage.name) private messageModel: Model<ChatMessageDocument>,
+    @InjectModel(ChatMessage.name)
+    private messageModel: Model<ChatMessageDocument>,
+    private readonly supportClient: SupportClientService,
   ) {}
 
-  async createRoom(dto: CreateRoomDto, actor: GatewayUser) {
-    const actorLabel = actor.name || actor.email || actor.id;
-    const participants = Array.from(
-      new Set([...(dto.participants ?? []), actorLabel]),
+  async createRoom(
+    dto: CreateRoomDto,
+    actor: GatewayUser,
+    authorization?: string,
+  ) {
+    if (!dto.ticketId) {
+      throw new ForbiddenException('Chat rooms must be linked to a ticket');
+    }
+    return this.getOrCreateRoomByTicket(
+      dto.ticketId,
+      actor,
+      dto.name,
+      authorization,
     );
-
-    return this.roomModel.create({
-      ...dto,
-      ownerId: actor.id,
-      participants,
-    });
   }
 
-  async listRooms(actor: GatewayUser) {
-    // Customers see only their own rooms. Agents and admins see all rooms.
-    const filter = actor.role === 'customer' ? { ownerId: actor.id } : {};
-    return this.roomModel.find(filter).sort({ updatedAt: -1 }).exec();
+  async getOrCreateRoomByTicket(
+    ticketId: string,
+    actor: GatewayUser,
+    fallbackName?: string,
+    authorization?: string,
+  ) {
+    const ticket = await this.supportClient.assertCanAccessTicket(
+      ticketId,
+      actor,
+      authorization,
+    );
+    const desiredStatus: 'open' | 'closed' =
+      ticket.status === 'solved' ? 'closed' : 'open';
+    const actorLabel = actor.name || actor.email || actor.id;
+
+    const existing = await this.roomModel.findOne({ ticketId }).exec();
+    if (existing) {
+      const updates: Record<string, unknown> = {};
+      if (!existing.participants.includes(actorLabel)) {
+        updates.$addToSet = { participants: actorLabel };
+      }
+      if (existing.status !== desiredStatus) {
+        updates.$set = { status: desiredStatus };
+      }
+      if (Object.keys(updates).length > 0) {
+        return this.roomModel
+          .findByIdAndUpdate(existing._id, updates, { new: true })
+          .exec();
+      }
+      return existing;
+    }
+
+    try {
+      return await this.roomModel.create({
+        name: fallbackName?.trim() || ticket.title || `Ticket ${ticketId}`,
+        ticketId,
+        participants: [actorLabel],
+        status: desiredStatus,
+      });
+    } catch (err: unknown) {
+      // Handle race on the unique sparse ticketId index
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: number }).code === 11000
+      ) {
+        const raced = await this.roomModel.findOne({ ticketId }).exec();
+        if (raced) return raced;
+      }
+      throw err;
+    }
   }
 
-  // Call this before reading from or writing to a room.
-  // 404 if the room does not exist, 403 if a customer does not own it.
-  async assertRoomAccess(roomId: string, actor: GatewayUser) {
+  async assertRoomAccess(
+    roomId: string,
+    actor: GatewayUser,
+    options?: { requireWritable?: boolean },
+    authorization?: string,
+  ) {
     if (!Types.ObjectId.isValid(roomId)) {
       throw new NotFoundException('Invalid room ID');
     }
@@ -47,15 +110,59 @@ export class ChatService {
     if (!room) {
       throw new NotFoundException('Room not found');
     }
-    if (actor.role === 'customer' && room.ownerId !== actor.id) {
-      throw new ForbiddenException('You cannot open this room');
+
+    if (room.ticketId) {
+      const ticket = await this.supportClient.assertCanAccessTicket(
+        room.ticketId,
+        actor,
+        authorization,
+      );
+      const isClosed = ticket.status === 'solved' || room.status === 'closed';
+      if (options?.requireWritable && isClosed) {
+        throw new ForbiddenException('Ticket is solved; chat is read-only');
+      }
+    } else if (options?.requireWritable && room.status === 'closed') {
+      throw new ForbiddenException('Chat room is closed');
     }
+
     return room;
   }
 
-  async getMessages(roomId: string) {
+  async listRooms(actor: GatewayUser, authorization?: string) {
+    const rooms = await this.roomModel.find().sort({ updatedAt: -1 }).exec();
+    if (actor.role === 'agent' || actor.role === 'admin') {
+      return rooms;
+    }
+
+    const checks = await Promise.all(
+      rooms.map(async (room) => {
+        if (!room.ticketId) return null;
+        try {
+          await this.supportClient.assertCanAccessTicket(
+            room.ticketId,
+            actor,
+            authorization,
+          );
+          return room;
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    return checks.flatMap((room) => (room ? [room] : []));
+  }
+
+  async getMessages(
+    roomId: string,
+    actor?: GatewayUser,
+    authorization?: string,
+  ) {
     if (!Types.ObjectId.isValid(roomId)) {
       throw new NotFoundException('Invalid room ID');
+    }
+    if (actor) {
+      await this.assertRoomAccess(roomId, actor, undefined, authorization);
     }
     return this.messageModel
       .find({ roomId: new Types.ObjectId(roomId) })
@@ -74,10 +181,31 @@ export class ChatService {
       content: payload.content,
     });
 
-    await this.roomModel.findByIdAndUpdate(payload.roomId, {
-      updatedAt: new Date(),
-    });
+    await this.roomModel
+      .findByIdAndUpdate(
+        payload.roomId,
+        { $set: { updatedAt: new Date() } },
+        { timestamps: false },
+      )
+      .exec();
 
     return created;
+  }
+
+  async syncRoomStatusByTicket(
+    ticketId: string,
+    status: 'open' | 'closed',
+    actor: GatewayUser,
+    authorization?: string,
+  ) {
+    await this.supportClient.assertCanAccessTicket(
+      ticketId,
+      actor,
+      authorization,
+    );
+
+    return this.roomModel
+      .findOneAndUpdate({ ticketId }, { $set: { status } }, { new: true })
+      .exec();
   }
 }

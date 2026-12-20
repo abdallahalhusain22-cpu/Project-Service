@@ -7,6 +7,7 @@ import { ChatService } from './chat/chat.service.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatGateway } from './chat/chat.gateway.js';
 import { HealthController } from './health.controller.js';
+import { SupportClientService } from './chat/support-client.service.js';
 
 @Module({
   imports: [
@@ -20,6 +21,6 @@ import { HealthController } from './health.controller.js';
     ]),
   ],
   controllers: [ChatController, HealthController],
-  providers: [ChatService, ChatGateway],
+  providers: [ChatService, SupportClientService, ChatGateway],
 })
 export class AppModule {}

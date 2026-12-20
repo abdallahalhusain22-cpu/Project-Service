@@ -43,7 +43,7 @@ A request without the gateway's `x-api-key` gets **401**, so the service cannot 
 | WebSocket gateway | `src/chat/chat.gateway.ts` |
 | DTO | `src/chat/dto/create-room.dto.ts`, `src/chat/dto/send-message.dto.ts` |
 | Pipe | global `ValidationPipe` (`whitelist: true`, no `forbidNonWhitelisted` during transition) |
-| Guard | `src/guards/gateway-user.guard.ts` (+ `@CurrentUser()`) |
+| Guard | `src/guards/gateway-user.guard.ts` (+ `@CurrentUser()`), `src/guards/internal-api-key.guard.ts` |
 
 ## Database
 

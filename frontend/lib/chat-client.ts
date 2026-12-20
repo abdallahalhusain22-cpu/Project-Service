@@ -8,6 +8,7 @@ export const GATEWAY_URL = (
 ).replace(/\/+$/, '');
 
 export interface ChatRoom {
+  id?: string;
   _id: string;
   name: string;
   ticketId?: string;
@@ -17,6 +18,7 @@ export interface ChatRoom {
 }
 
 export interface ChatMessage {
+  id?: string;
   _id: string;
   roomId: string;
   sender: string;
@@ -72,4 +74,22 @@ export function createChatSocket(token?: string | null): Socket {
     auth: resolved ? { token: resolved } : undefined,
     query: resolved ? { token: resolved } : undefined,
   });
+}
+
+export async function getOrCreateRoomByTicket(
+  ticketId: string,
+  token?: string | null,
+): Promise<ChatRoom> {
+  const res = await fetch(
+    `${GATEWAY_URL}/api/chat/rooms/by-ticket/${encodeURIComponent(ticketId)}`,
+    {
+      method: 'POST',
+      cache: 'no-store',
+      headers: buildAuthHeaders(token),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to open ticket chat room (${res.status})`);
+  }
+  return res.json();
 }
