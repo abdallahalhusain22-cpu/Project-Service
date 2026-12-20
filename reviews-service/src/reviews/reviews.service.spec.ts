@@ -1,8 +1,12 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import type { Model } from 'mongoose';
 import type { AnalyticsClient } from '../clients/analytics.client.js';
 import type { ProductsClient } from '../clients/products.client.js';
 import type { GatewayUser } from '../common/gateway-auth.js';
+import { CreateReviewDto } from './dto/create-review.dto.js';
+import { UpdateReviewDto } from './dto/update-review.dto.js';
 import type { Review } from './review.schema.js';
 import { ReviewsService, oneDecimal } from './reviews.service.js';
 
@@ -77,5 +81,22 @@ describe('ReviewsService', () => {
     expect(oneDecimal(4.3333)).toBe(4.3);
     expect(oneDecimal(4.25)).toBe(4.3);
     expect(oneDecimal(null)).toBe(0);
+  });
+});
+
+describe('review DTOs', () => {
+  const errors = (dto: new () => object, body: object) => validateSync(plainToInstance(dto, body)).map((e) => e.property);
+
+  it('saves a product id in small letters, so writing it in capitals is not a second review', () => {
+    const dto = plainToInstance(CreateReviewDto, { productId: '64B0000000000000000000AA', rating: 5 });
+    expect(validateSync(dto)).toHaveLength(0);
+    expect(dto.productId).toBe('64b0000000000000000000aa');
+    expect(errors(CreateReviewDto, { productId: '0x0000000000000000000001', rating: 5 })).toEqual(['productId']);
+  });
+
+  it('lets an edit leave a field out, but not empty it with null', () => {
+    expect(errors(UpdateReviewDto, {})).toEqual([]);
+    expect(errors(UpdateReviewDto, { comment: '' })).toEqual([]);
+    expect(errors(UpdateReviewDto, { rating: null, comment: null })).toEqual(['rating', 'comment']);
   });
 });

@@ -1,10 +1,12 @@
-import { Type } from 'class-transformer';
-import { IsInt, IsMongoId, IsOptional, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
+import { PRODUCT_ID, lowerCase } from './create-review.dto.js';
 
 // Query of GET /reviews?productId=...&page=1&pageSize=20
 export class ListReviewsDto {
   @IsOptional()
-  @IsMongoId({ message: 'productId is not valid' })
+  @Transform(lowerCase)
+  @Matches(PRODUCT_ID, { message: 'productId is not valid' })
   productId?: string;
 
   @IsOptional()
