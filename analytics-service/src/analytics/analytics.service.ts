@@ -1,7 +1,7 @@
 import { Injectable, Logger, type MessageEvent } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import { EMPTY, Observable, Subject, auditTime, catchError, defer, interval, map, merge, startWith, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subject, auditTime, catchError, concatMap, defer, finalize, interval, map, merge, startWith, throttle } from 'rxjs';
 import { ShopClient, type ReviewStats, type StockInfo } from '../clients/shop.client.js';
 import { SHOP_TIMEZONE, lastDays } from './days.js';
 import type { CreateEventDto } from './dto/create-event.dto.js';
@@ -94,19 +94,24 @@ export class AnalyticsService {
   // The live feed of one open dashboard (SSE): the summary now, again after every new event,
   // and every 25 seconds. The regular one brings stock changes in, and keeps hosts such as Render
   // from closing a quiet connection.
+  // One update at a time: events that arrive while an update is being made wait for it, then share
+  // the next one. So a slow service makes the dashboard slower, but never freezes it.
   live(): Observable<MessageEvent> {
+    const finished = new Subject<void>();
     return merge(
       this.changes.pipe(auditTime(300)), // 20 orders in the same moment -> one update
       interval(25_000),
     ).pipe(
       startWith(null),
-      switchMap(() =>
+      throttle(() => finished, { leading: true, trailing: true }),
+      concatMap(() =>
         defer(() => this.summary()).pipe(
           // One failed update must not close the stream: log it and wait for the next one.
           catchError((err: unknown) => {
             this.logger.error(err instanceof Error ? err.stack : String(err));
             return EMPTY;
           }),
+          finalize(() => finished.next()),
         ),
       ),
       map((summary) => ({ data: summary })),

@@ -4,8 +4,9 @@ import {
 } from 'class-validator';
 import { EVENT_TYPES, type EventType } from '../event.schema.js';
 
-const isOrder = (event: CreateEventDto) => event.type !== 'review.created';
-const isReview = (event: CreateEventDto) => event.type === 'review.created';
+// A field is checked when its event type needs it, and also when it was sent without being needed.
+const isOrder = (event: CreateEventDto, value: unknown) => event.type !== 'review.created' || value !== undefined;
+const isReview = (event: CreateEventDto, value: unknown) => event.type === 'review.created' || value !== undefined;
 
 export class SoldItemDto {
   @IsString()

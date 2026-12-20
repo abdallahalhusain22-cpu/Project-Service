@@ -21,8 +21,8 @@ function setup() {
     aggregate: vi.fn((): Promise<unknown[]> => Promise.resolve([])),
     find: vi.fn(() => query),
   };
-  const shop = { reviewStats: () => Promise.resolve(null), stock: () => Promise.resolve(null) };
-  return { service: new AnalyticsService(model as unknown as Model<ShopEvent>, shop as unknown as ShopClient), model };
+  const shop = { reviewStats: () => Promise.resolve(null), stock: (): Promise<null> => Promise.resolve(null) };
+  return { service: new AnalyticsService(model as unknown as Model<ShopEvent>, shop as unknown as ShopClient), model, shop };
 }
 
 describe('AnalyticsService', () => {
@@ -67,6 +67,20 @@ describe('AnalyticsService', () => {
     subscription.unsubscribe();
   });
 
+  it('live: keeps updating when the updates are slow and events keep coming', async () => {
+    vi.useFakeTimers();
+    const { service, shop } = setup();
+    shop.stock = () => new Promise((resolve) => setTimeout(() => resolve(null), 2000)); // products-service hangs
+    const received: MessageEvent[] = [];
+    const subscription = service.live().subscribe((message) => received.push(message));
+    for (let second = 0; second < 10; second++) {
+      await service.record(asDto(paid));
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(received.length).toBeGreaterThanOrEqual(4);
+    subscription.unsubscribe();
+  });
+
   it('writes one readable line per event', () => {
     expect(toActivity(paid as unknown as ShopEvent).text).toBe('Order #0000aa paid, 1,900 EGP');
     const review = { eventId: 'r1', type: 'review.created', userName: 'Mona', productName: 'Hoodie', rating: 5 } as ShopEvent;
@@ -82,6 +96,7 @@ describe('CreateEventDto', () => {
     expect(validateSync(asDto({ ...review, type: 'order.paid' }))).not.toHaveLength(0);
     expect(validateSync(asDto({ ...paid, items: [{ ...paid.items[0], quantity: 0 }] }))).not.toHaveLength(0);
     expect(validateSync(asDto({ ...paid, type: 'order.hacked' }))).not.toHaveLength(0);
+    expect(validateSync(asDto({ ...review, amount: -5 }))).not.toHaveLength(0); // not needed, but sent wrong
   });
 });
 

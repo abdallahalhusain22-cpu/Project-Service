@@ -10,7 +10,7 @@ export type SoldItem = { productId: string; name: string; price: number; quantit
 // from these events, so this service never reads the orders database.
 @Schema({ collection: 'events', timestamps: { createdAt: true, updatedAt: false }, versionKey: false })
 export class ShopEvent {
-  // Chosen by the sender, for example "order-paid-<orderId>". Sending the same event twice
+  // Chosen by the sender, for example "order.paid-<orderId>". Sending the same event twice
   // (a retry) is saved once, so a sale is never counted two times.
   @Prop({ type: String, required: true, unique: true })
   eventId: string;

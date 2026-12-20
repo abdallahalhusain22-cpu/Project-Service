@@ -1,7 +1,7 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
-// Middleware: logs every request when it finishes, e.g. "PATCH /users/me 200 9ms".
+// Middleware: logs every request when it finishes, e.g. "GET /analytics/summary 200 9ms".
 @Injectable()
 export class LoggerMiddleware implements NestMiddleware {
   private readonly logger = new Logger('HTTP');
