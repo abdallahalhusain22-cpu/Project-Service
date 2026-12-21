@@ -12,7 +12,7 @@ This file describes the **Products** (with Categories and live stock SSE) and **
 | Real-time feature | Live stock count over SSE (`GET /api/products/stock/stream`) | Done |
 | Next.js pages | Cart (CSR), My orders (SSR), Categories (SSG), Product details (ISR), plus Products, Search, Admin Add Product | Done |
 | NestJS building blocks | All 9, in both services (section 6) | Done |
-| Deployment | Online deployment on Railway + MongoDB Atlas | Pending |
+| Deployment | Online deployment on Railway + MongoDB Atlas (`products-service`, `orders-service`) | Done |
 
 ## 2. Architecture
 

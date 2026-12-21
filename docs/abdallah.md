@@ -14,7 +14,7 @@ This file describes one member's part: what each piece does, how it works and ho
 | Next.js pages | Login and Register (CSR), Profile (SSR), About (SSG), Users (ISR) | Done |
 | NestJS building blocks | All 9, in both services (section 7) | Done |
 | Shared frontend base | API, socket and login helpers, menu, services status page | Done |
-| Deployment | Frontend, gateway and services online, MongoDB Atlas | **Not done yet** |
+| Deployment | Frontend (Vercel), gateway and services (Railway), MongoDB Atlas | Done |
 
 Merged pull requests: #2 gateway, #3 WebSocket and SSE forwarding, #4 frontend base, #6 auth, #7 new team split, #8 users.
 
@@ -186,7 +186,18 @@ Open http://localhost:3000. The home page shows which services are up. To see th
 
 The two gateway checks were run with local scripts that are not in the repository.
 
-## 10. Known limits
+## 10. Live deployment
+
+| App | Host | Public URL |
+|---|---|---|
+| `frontend` | Vercel | https://project-service-tan.vercel.app |
+| `api-gateway` | Railway | https://api-gateway-production-ec50da6c.up.railway.app |
+| `auth-service` | Railway | https://auth-service-production-ef4c2d0e.up.railway.app |
+| `users-service` | Railway | https://users-service-production-c7f71ab5.up.railway.app |
+
+Databases run on **MongoDB Atlas** (separate databases per service: `campus_auth`, `campus_users`, etc.). The frontend calls only `api-gateway` (`NEXT_PUBLIC_GATEWAY_URL`), and `api-gateway` allows `CORS_ORIGIN=https://project-service-tan.vercel.app`.
+
+## 11. Known limits
 
 - The online list is in memory, so it works with one running copy of `users-service`. Several copies would need a shared store such as Redis.
 - The token cookie can be read by JavaScript, because the browser code has to send it in a header.
