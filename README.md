@@ -2,7 +2,6 @@
 
 CS425 Service-Oriented System, team project. **Campus Shop** is an online store for the university, built as NestJS microservices behind one API Gateway, with a Next.js frontend.
 
-**Deadline:** Friday 25 December 2026, 11:59 PM (submit the project name and GitHub link on Moodle).
 
 ## Architecture
 
